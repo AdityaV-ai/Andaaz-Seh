@@ -1,0 +1,547 @@
+.book {
+  display: grid;
+  gap: var(--space-5);
+  padding-top: var(--space-4);
+}
+
+/* ---------- Title page ---------- */
+.titlePage {
+  padding: var(--space-6) var(--space-6) var(--space-5);
+}
+
+.titleRow {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: var(--space-4);
+}
+
+.titleBlock {
+  min-width: 0;
+  flex: 1;
+}
+
+.dishTitle {
+  font-family: var(--font-hand);
+  font-weight: 700;
+  font-size: clamp(2rem, 1.4rem + 2.4vw, 3rem);
+  line-height: 1.1;
+  color: var(--ink-900);
+  overflow-wrap: anywhere;
+}
+
+.kitchen {
+  margin-top: var(--space-2);
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--space-2);
+  font-family: var(--font-display);
+  font-style: italic;
+  color: var(--ink-500);
+}
+
+.cookName {
+  font-family: var(--font-hand);
+  font-style: normal;
+  font-size: var(--hand-md);
+  color: var(--kumkum-600);
+}
+
+.bigStamp {
+  font-size: 1rem;
+  padding: 0.25rem 0.8rem;
+  border-width: 3px;
+  flex-shrink: 0;
+  margin-top: var(--space-2);
+}
+
+.meta {
+  margin-top: var(--space-4);
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.tag {
+  padding: 0.15rem 0.65rem;
+  border-radius: var(--radius-pill);
+  border: 1px solid rgb(36 23 14 / 0.18);
+  font-size: var(--text-xs);
+  font-weight: 600;
+  color: var(--ink-700);
+  background: rgb(255 255 255 / 0.35);
+}
+
+.by {
+  font-size: var(--text-xs);
+  color: var(--ink-500);
+  margin-left: auto;
+}
+
+.toolbar {
+  margin-top: var(--space-5);
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.sourceToggle {
+  margin-left: auto;
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  font-size: var(--text-sm);
+  color: var(--ink-700);
+  cursor: pointer;
+}
+.sourceToggle input {
+  width: 18px;
+  height: 18px;
+  accent-color: var(--ink-900);
+}
+
+.banner {
+  margin-top: var(--space-5);
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  padding: var(--space-3) var(--space-4);
+  border-radius: var(--radius-md);
+  background: var(--turmeric-100);
+  border: 1.5px dashed var(--turmeric-500);
+  color: var(--ink-900);
+  font-size: var(--text-sm);
+  overflow: hidden;
+}
+.banner {
+  flex-wrap: wrap;
+}
+.banner p {
+  flex: 1;
+  min-width: 0;
+}
+
+.bannerAction {
+  flex-basis: 100%;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  padding-left: calc(30px + var(--space-3));
+}
+.bannerAction > span {
+  font-weight: 600;
+}
+
+.bannerChip {
+  width: 30px;
+  height: 30px;
+  flex-shrink: 0;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  background: var(--turmeric-500);
+  color: #fff;
+  font-family: var(--font-display);
+  font-weight: 800;
+}
+
+.progress {
+  font-family: var(--font-display);
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  color: var(--turmeric-600);
+}
+
+/* ---------- The open book ---------- */
+.spread {
+  display: grid;
+  grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.1fr);
+  gap: 0;
+  border-radius: var(--radius-md);
+  box-shadow: var(--shadow-page);
+}
+
+.leaf {
+  padding: var(--space-6) var(--space-6) var(--space-7) 4.75rem;
+  box-shadow: none;
+  --rule-offset: 1.15rem;
+}
+
+/* The gutter: pages curve into the spine */
+.leftLeaf {
+  border-radius: var(--radius-md) 0 0 var(--radius-md);
+  background-color: var(--paper-100);
+}
+.leftLeaf::after {
+  content: "";
+  position: absolute;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  width: 46px;
+  background: linear-gradient(to left, rgb(90 60 30 / 0.22), transparent);
+  pointer-events: none;
+}
+.rightLeaf {
+  border-radius: 0 var(--radius-md) var(--radius-md) 0;
+}
+.rightLeaf::after {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: 0;
+  bottom: 0;
+  width: 46px;
+  background: linear-gradient(to right, rgb(90 60 30 / 0.24), transparent);
+  pointer-events: none;
+  border-radius: 0;
+}
+
+.leafTitle {
+  display: flex;
+  align-items: baseline;
+  gap: var(--space-3);
+  font-family: var(--font-display);
+  font-style: italic;
+  font-size: var(--text-xl);
+  line-height: var(--line);
+  height: calc(var(--line) * 2);
+  color: var(--kumkum-600);
+}
+.leafTitle small {
+  font-family: var(--font-ui);
+  font-style: normal;
+  font-size: var(--text-xs);
+  font-weight: 600;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--ink-500);
+}
+
+.empty {
+  font-family: var(--font-hand);
+  font-size: var(--hand-md);
+  line-height: var(--line);
+  color: var(--ink-500);
+}
+
+/* Ingredients */
+.ingredients,
+.steps {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.ingredient {
+  padding: 0;
+  font-family: var(--font-hand);
+  font-size: var(--hand-md);
+  line-height: var(--line);
+}
+
+.ingredientLine {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  min-height: var(--line);
+}
+
+.ingredientName {
+  color: var(--ink-900);
+}
+
+.chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.2rem;
+  height: 1.6rem;
+  padding: 0 0.6rem;
+  border-radius: var(--radius-pill);
+  font-family: var(--font-hand);
+  font-size: 1.05rem;
+  font-weight: 700;
+  line-height: 1;
+  cursor: pointer;
+  border: 1.5px solid transparent;
+  transition: transform var(--dur-fast) var(--ease-ink), box-shadow var(--dur-fast);
+}
+.chip:hover {
+  transform: translateY(-1px) rotate(-1deg);
+  box-shadow: 0 4px 10px -6px rgb(36 23 14 / 0.6);
+}
+
+.precise,
+.confirmed {
+  background: rgb(36 23 14 / 0.06);
+  color: var(--ink-900);
+  border-color: rgb(36 23 14 / 0.2);
+}
+
+.assumed,
+.missing {
+  background: var(--turmeric-100);
+  color: var(--turmeric-600);
+  border: 1.5px dashed var(--turmeric-500);
+  animation: wobble 4.5s ease-in-out infinite;
+}
+
+.missing {
+  font-weight: 400;
+  font-style: italic;
+}
+
+.q {
+  display: inline-grid;
+  place-items: center;
+  width: 1.05rem;
+  height: 1.05rem;
+  border-radius: 50%;
+  background: var(--turmeric-500);
+  color: #fff;
+  font-family: var(--font-display);
+  font-size: 0.7rem;
+  font-weight: 800;
+}
+
+@keyframes wobble {
+  0%, 88%, 100% { transform: rotate(0deg); }
+  91% { transform: rotate(-2.5deg); }
+  94% { transform: rotate(2deg); }
+  97% { transform: rotate(-1deg); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .assumed,
+  .missing {
+    animation: none;
+  }
+}
+
+.pakka {
+  margin-left: var(--space-1);
+  font-size: 0.62rem;
+}
+
+.spoken {
+  display: block;
+  margin-left: var(--space-1);
+  font-size: 0.95rem;
+  line-height: 1.5rem;
+  color: var(--pencil);
+}
+
+.source {
+  display: flex;
+  gap: var(--space-2);
+  align-items: flex-start;
+  margin: 0.15rem 0 0.35rem;
+  padding: 0.2rem 0.55rem;
+  border-left: 2px solid rgb(107 100 88 / 0.4);
+  font-family: var(--font-hand);
+  font-style: italic;
+  font-size: 0.95rem;
+  line-height: 1.45;
+  color: var(--pencil);
+  background: rgb(255 255 255 / 0.3);
+}
+.source svg {
+  flex-shrink: 0;
+  margin-top: 0.25rem;
+}
+.unverified {
+  border-left-color: var(--kumkum-600);
+  color: var(--kumkum-700);
+}
+
+/* Steps */
+.step {
+  display: grid;
+  grid-template-columns: 2.1rem 1fr;
+  gap: var(--space-2);
+  margin-bottom: calc(var(--line) * 0.5);
+}
+
+.stepNum {
+  font-family: var(--font-display);
+  font-style: italic;
+  font-weight: 600;
+  font-size: 1.35rem;
+  line-height: var(--line);
+  color: var(--kumkum-600);
+  text-align: right;
+}
+
+.stepBody {
+  min-width: 0;
+}
+
+.instruction {
+  font-family: var(--font-hand);
+  font-size: var(--hand-md);
+  line-height: var(--line);
+  color: var(--ink-900);
+}
+
+.stepMeta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  margin: 0.2rem 0 0.25rem;
+}
+
+.cue,
+.duration {
+  display: inline-flex;
+  align-items: flex-start;
+  gap: 0.35rem;
+  padding: 0.2rem 0.6rem;
+  border-radius: var(--radius-sm);
+  font-family: var(--font-hand);
+  font-size: 1rem;
+  line-height: 1.4;
+}
+.cue svg,
+.duration svg {
+  flex-shrink: 0;
+  margin-top: 0.1rem;
+}
+
+.cue {
+  background: rgb(94 127 72 / 0.12);
+  color: var(--leaf-700);
+}
+.cue_smell {
+  background: rgb(217 138 28 / 0.14);
+  color: var(--turmeric-600);
+}
+.cue_sound {
+  background: rgb(47 111 179 / 0.1);
+  color: #2b5d92;
+}
+.cue_taste,
+.cue_feel {
+  background: rgb(168 50 45 / 0.09);
+  color: var(--kumkum-700);
+}
+
+.duration {
+  background: rgb(36 23 14 / 0.06);
+  color: var(--ink-700);
+}
+
+/* Notes and transcript */
+.notes {
+  padding: var(--space-5) var(--space-6);
+  background-color: var(--paper-200);
+  transform: rotate(-0.4deg);
+}
+.notesTitle {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  font-family: var(--font-display);
+  font-style: italic;
+  font-size: var(--text-lg);
+  color: var(--kumkum-600);
+}
+.notes ul {
+  margin: var(--space-3) 0 0;
+  padding-left: 1.2rem;
+  font-family: var(--font-hand);
+  font-size: var(--hand-md);
+  line-height: 1.6;
+  color: var(--kumkum-700);
+}
+
+.transcript {
+  padding: var(--space-4) var(--space-6);
+}
+.transcript summary {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  cursor: pointer;
+  font-weight: 600;
+  color: var(--ink-700);
+  list-style: none;
+}
+.transcript summary::-webkit-details-marker {
+  display: none;
+}
+.transcript summary::after {
+  content: "+";
+  margin-left: auto;
+  font-size: 1.3rem;
+  color: var(--ink-500);
+}
+.transcript details[open] summary::after {
+  content: "−";
+}
+.transcript p {
+  margin-top: var(--space-3);
+  font-family: var(--font-hand);
+  font-size: var(--hand-md);
+  line-height: 1.7;
+  white-space: pre-wrap;
+  color: var(--ink-700);
+}
+
+@media (max-width: 860px) {
+  .spread {
+    grid-template-columns: 1fr;
+    gap: var(--space-5);
+    box-shadow: none;
+  }
+  .leftLeaf,
+  .rightLeaf {
+    border-radius: var(--radius-md);
+    box-shadow: var(--shadow-page);
+  }
+  .leftLeaf::after,
+  .rightLeaf::after {
+    display: none;
+  }
+}
+
+@media (max-width: 640px) {
+  .titlePage {
+    padding: var(--space-5) var(--space-4) var(--space-4);
+  }
+  .leaf {
+    padding: var(--space-5) var(--space-4) var(--space-6) 2.4rem;
+  }
+  .by,
+  .sourceToggle {
+    margin-left: 0;
+  }
+  .step {
+    grid-template-columns: 1.6rem 1fr;
+  }
+  .notes,
+  .transcript {
+    padding: var(--space-4);
+  }
+}
+
+@media print {
+  .book {
+    gap: 12px;
+  }
+  .spread {
+    grid-template-columns: 1fr 1.2fr;
+    box-shadow: none;
+  }
+  .leftLeaf::after,
+  .rightLeaf::after {
+    display: none;
+  }
+  .assumed,
+  .missing {
+    animation: none;
+  }
+}

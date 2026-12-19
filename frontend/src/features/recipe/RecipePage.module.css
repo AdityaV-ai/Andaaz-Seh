@@ -1,0 +1,36 @@
+.message {
+  max-width: 620px;
+  margin: var(--space-7) auto;
+  padding: var(--space-7) var(--space-6);
+  display: grid;
+  gap: var(--space-4);
+  justify-items: start;
+}
+
+.messageTitle {
+  font-size: var(--text-2xl);
+}
+
+.messageBody {
+  color: var(--ink-700);
+}
+
+.hand {
+  font-family: var(--font-hand);
+  font-size: var(--hand-lg);
+  color: var(--ink-500);
+}
+
+.connection {
+  position: sticky;
+  top: var(--space-2);
+  z-index: 10;
+  margin: 0 auto var(--space-4);
+  width: fit-content;
+  padding: var(--space-2) var(--space-4);
+  border-radius: var(--radius-pill);
+  background: var(--turmeric-100);
+  color: var(--ink-900);
+  font-size: var(--text-sm);
+  box-shadow: var(--shadow-card);
+}

@@ -1,0 +1,116 @@
+"""Interfaces between the pipeline and the outside world. Adapters live in andaaz.adapters."""
+
+from __future__ import annotations
+
+from dataclasses import dataclass, field
+from enum import StrEnum
+from typing import Protocol
+
+from andaaz.records import RecipeRecord
+from andaaz.schema import ExtractedRecipe
+from andaaz.status import Status
+
+
+class RecordNotFound(Exception):
+    pass
+
+
+class RecipeRepository(Protocol):
+    def create(self, record: RecipeRecord) -> None: ...
+
+    def get(self, recipe_id: str) -> RecipeRecord:
+        """Raise RecordNotFound if missing or expired."""
+        ...
+
+    def get_many(self, recipe_ids: list[str]) -> list[RecipeRecord]: ...
+
+    def transition(self, recipe_id: str, expected: Status, target: Status, **fields) -> bool:
+        """Atomically move ``expected`` -> ``target`` and set fields. False if the status was not ``expected``."""
+        ...
+
+    def update(self, recipe_id: str, **fields) -> RecipeRecord:
+        """Set non-status fields (confirmations, title, …). Raise RecordNotFound if missing."""
+        ...
+
+
+@dataclass(frozen=True)
+class UploadTarget:
+    url: str
+    method: str
+    headers: dict[str, str]
+    expires_in: int
+
+
+class BlobStorage(Protocol):
+    def upload_target(self, key: str, content_type: str, size_bytes: int) -> UploadTarget: ...
+
+    def exists(self, key: str) -> bool: ...
+
+    def size(self, key: str) -> int: ...
+
+    def read_bytes(self, key: str) -> bytes: ...
+
+    def write_bytes(self, key: str, data: bytes, content_type: str) -> None: ...
+
+    def uri(self, key: str) -> str:
+        """Location understood by the transcriber (s3://… or a file path)."""
+        ...
+
+
+class JobState(StrEnum):
+    RUNNING = "RUNNING"
+    COMPLETED = "COMPLETED"
+    FAILED = "FAILED"
+
+
+@dataclass(frozen=True)
+class TranscriptionResult:
+    state: JobState
+    transcript: str | None = None
+    languages: list[str] = field(default_factory=list)
+    failure_reason: str | None = None
+
+
+class TranscriptionUnavailable(Exception):
+    """The server has no transcriber configured."""
+
+
+class Transcriber(Protocol):
+    name: str
+
+    def start(self, recipe_id: str, audio_key: str, content_type: str) -> None:
+        """Start an asynchronous job. Idempotent per recipe_id."""
+        ...
+
+    def result(self, recipe_id: str) -> TranscriptionResult:
+        """Current state of the job; reads the transcript when completed."""
+        ...
+
+    def discard(self, recipe_id: str) -> None:
+        """Forget a previous job so a retry can start a new one. No error if none exists."""
+        ...
+
+
+class Scheduler(Protocol):
+    """Runs pipeline work outside the request: a thread locally, async Lambda/EventBridge on AWS."""
+
+    def structure_later(self, recipe_id: str) -> None: ...
+
+    def watch_transcription(self, recipe_id: str) -> None:
+        """Make sure transcription completion is noticed (polling locally; a no-op where EventBridge does it)."""
+        ...
+
+
+class ExtractionError(Exception):
+    """The extractor could not produce a valid recipe. ``message`` is safe to show."""
+
+    def __init__(self, code: str, message: str):
+        super().__init__(message)
+        self.code = code
+        self.message = message
+
+
+class Extractor(Protocol):
+    name: str
+
+    def extract(self, transcript: str) -> ExtractedRecipe: ...

@@ -1,0 +1,40 @@
+# Python
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+*.egg-info/
+
+# Node
+node_modules/
+frontend/dist/
+
+# AWS SAM
+.aws-sam/
+infra/.aws-sam/
+
+# Local data and secrets
+backend/.data/
+backend/.data-*/
+.env
+.env.*
+!.env.example
+
+# Recordings and evaluation data never go in git (personal voice data)
+*.wav
+*.mp3
+*.webm
+*.m4a
+*.mp4
+*.ogg
+*.flac
+eval/data/
+
+# Editors / OS
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+
+# Local agent/editor config (machine-specific paths)
+.claude/

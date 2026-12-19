@@ -1,0 +1,93 @@
+@import "./tokens.css";
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html {
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+}
+
+body {
+  margin: 0;
+  min-height: 100dvh;
+  color: var(--table-text);
+  font-family: var(--font-ui);
+  font-size: var(--text-md);
+  line-height: 1.55;
+  background:
+    radial-gradient(1200px 700px at 50% -10%, rgb(255 196 120 / 0.13), transparent 60%),
+    radial-gradient(900px 600px at 100% 100%, rgb(168 50 45 / 0.08), transparent 60%),
+    var(--table-800);
+  background-attachment: fixed;
+  -webkit-font-smoothing: antialiased;
+}
+
+/* Woven tablecloth texture, very faint */
+body::before {
+  content: "";
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  opacity: 0.03;
+  background-image:
+    repeating-linear-gradient(0deg, #fff 0 1px, transparent 1px 4px),
+    repeating-linear-gradient(90deg, #fff 0 1px, transparent 1px 4px);
+  z-index: 0;
+}
+
+#root {
+  position: relative;
+  z-index: 1;
+  min-height: 100dvh;
+  display: flex;
+  flex-direction: column;
+}
+
+h1, h2, h3 {
+  font-family: var(--font-display);
+  font-weight: 560;
+  line-height: 1.12;
+  letter-spacing: -0.01em;
+  margin: 0;
+}
+
+p { margin: 0; }
+
+a {
+  color: inherit;
+}
+
+button, input, select, textarea {
+  font: inherit;
+  color: inherit;
+}
+
+:focus-visible {
+  outline: 3px solid var(--focus);
+  outline-offset: 2px;
+  border-radius: 4px;
+}
+
+::selection {
+  background: var(--turmeric-100);
+  color: var(--ink-900);
+}
+
+.visually-hidden {
+  position: absolute !important;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+
+@media print {
+  body { background: #fff; color: #000; }
+  body::before { display: none; }
+  .no-print { display: none !important; }
+}

@@ -1,0 +1,283 @@
+AWSTemplateFormatVersion: "2010-09-09"
+Transform: AWS::Serverless-2016-10-31
+Description: >
+  Andaaz Se - spoken recipes to structured recipes.
+  S3 (audio, transcripts) -> Transcribe -> EventBridge -> Lambda (Strands + Bedrock) -> DynamoDB, behind an HTTP API.
+
+Parameters:
+  AppOrigins:
+    Type: CommaDelimitedList
+    Description: Browser origins allowed to call the API and upload to S3 (your Amplify URL, plus http://localhost:5173 for dev).
+    Default: http://localhost:5173
+  BedrockModelId:
+    Type: String
+    Description: Bedrock model or inference profile id used for extraction (check the Bedrock console for what your account can use).
+    Default: in.anthropic.claude-sonnet-5
+  BedrockFoundationModelPattern:
+    Type: String
+    Description: Foundation models the inference profile routes to (IAM needs both the profile and the models).
+    Default: anthropic.claude-*
+  TranscribeLanguages:
+    Type: String
+    Default: en-IN,hi-IN
+  AlertEmail:
+    Type: String
+    Description: Email for the monthly budget alert and Lambda error alarms. Leave empty to skip both.
+    Default: ""
+  MonthlyBudgetUsd:
+    Type: Number
+    Default: 10
+
+Conditions:
+  HasAlertEmail: !Not [!Equals [!Ref AlertEmail, ""]]
+
+Globals:
+  Function:
+    Runtime: python3.13
+    Architectures: [x86_64]
+    CodeUri: ../backend/src
+    MemorySize: 512
+    Timeout: 30
+    Environment:
+      Variables:
+        ANDAAZ_REPOSITORY: dynamodb
+        ANDAAZ_STORAGE: s3
+        ANDAAZ_TRANSCRIBER: aws
+        ANDAAZ_EXTRACTOR: bedrock
+        ANDAAZ_SCHEDULER: lambda
+        ANDAAZ_TABLE: !Ref RecipesTable
+        ANDAAZ_BUCKET: !Sub "${AWS::StackName}-audio-${AWS::AccountId}"
+        ANDAAZ_BEDROCK_MODEL_ID: !Ref BedrockModelId
+        ANDAAZ_TRANSCRIBE_LANGUAGES: !Ref TranscribeLanguages
+        ANDAAZ_STRUCTURER_FUNCTION: !Sub "${AWS::StackName}-structure"
+        ANDAAZ_ALLOWED_ORIGINS: !Join [",", !Ref AppOrigins]
+        ANDAAZ_LOG_LEVEL: INFO
+
+Resources:
+  # ---------- storage ----------
+  AudioBucket:
+    Type: AWS::S3::Bucket
+    Properties:
+      # Fixed name (not !Ref) so functions can reference it without a circular dependency on the S3 event.
+      BucketName: !Sub "${AWS::StackName}-audio-${AWS::AccountId}"
+      OwnershipControls:
+        Rules: [{ObjectOwnership: BucketOwnerEnforced}]
+      PublicAccessBlockConfiguration:
+        BlockPublicAcls: true
+        BlockPublicPolicy: true
+        IgnorePublicAcls: true
+        RestrictPublicBuckets: true
+      BucketEncryption:
+        ServerSideEncryptionConfiguration:
+          - ServerSideEncryptionByDefault: {SSEAlgorithm: AES256}
+      LifecycleConfiguration:
+        Rules:
+          - {Id: delete-audio-after-1-day, Status: Enabled, Prefix: audio/, ExpirationInDays: 1}
+          - {Id: delete-transcripts-after-7-days, Status: Enabled, Prefix: transcripts/, ExpirationInDays: 7}
+          - {Id: abort-incomplete-uploads, Status: Enabled, AbortIncompleteMultipartUpload: {DaysAfterInitiation: 1}}
+      CorsConfiguration:
+        CorsRules:
+          - AllowedMethods: [PUT]
+            AllowedOrigins: !Ref AppOrigins
+            AllowedHeaders: [Content-Type]
+            MaxAge: 600
+
+  AudioBucketPolicy:
+    Type: AWS::S3::BucketPolicy
+    Properties:
+      Bucket: !Ref AudioBucket
+      PolicyDocument:
+        Statement:
+          - Sid: DenyInsecureTransport
+            Effect: Deny
+            Principal: "*"
+            Action: "s3:*"
+            Resource: [!GetAtt AudioBucket.Arn, !Sub "${AudioBucket.Arn}/*"]
+            Condition: {Bool: {"aws:SecureTransport": "false"}}
+
+  RecipesTable:
+    Type: AWS::DynamoDB::Table
+    Properties:
+      BillingMode: PAY_PER_REQUEST
+      AttributeDefinitions: [{AttributeName: recipe_id, AttributeType: S}]
+      KeySchema: [{AttributeName: recipe_id, KeyType: HASH}]
+      TimeToLiveSpecification: {AttributeName: expires_at, Enabled: true}
+      SSESpecification: {SSEEnabled: true}
+
+  # ---------- API ----------
+  HttpApi:
+    Type: AWS::Serverless::HttpApi
+    Properties:
+      # CORS is handled by the FastAPI app so local and deployed behaviour match.
+      DefaultRouteSettings: {ThrottlingBurstLimit: 50, ThrottlingRateLimit: 20}
+
+  ApiFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      FunctionName: !Sub "${AWS::StackName}-api"
+      Handler: andaaz.aws_handlers.api_handler
+      Timeout: 29
+      Events:
+        Api:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref HttpApi
+            Path: "/api/{proxy+}"
+            Method: ANY
+      Policies:
+        - DynamoDBCrudPolicy: {TableName: !Ref RecipesTable}
+        - LambdaInvokePolicy: {FunctionName: !Sub "${AWS::StackName}-structure"}
+        - Statement:
+            - Effect: Allow
+              Action: [s3:PutObject, s3:GetObject]  # PutObject is what the presigned upload URL grants
+              Resource: !Sub "arn:${AWS::Partition}:s3:::${AWS::StackName}-audio-${AWS::AccountId}/audio/*"
+            - Effect: Allow
+              Action: [s3:PutObject]  # Transcribe writes its output with the caller's permissions (retry path)
+              Resource: !Sub "arn:${AWS::Partition}:s3:::${AWS::StackName}-audio-${AWS::AccountId}/transcripts/*"
+            - Effect: Allow
+              Action: [s3:ListBucket]  # lets HeadObject return 404 instead of 403 for a missing upload
+              Resource: !Sub "arn:${AWS::Partition}:s3:::${AWS::StackName}-audio-${AWS::AccountId}"
+            - Effect: Allow
+              Action: [transcribe:StartTranscriptionJob, transcribe:DeleteTranscriptionJob]
+              Resource: "*"  # Transcribe job actions do not support resource-level permissions
+
+  # ---------- pipeline ----------
+  UploadFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      FunctionName: !Sub "${AWS::StackName}-upload"
+      Handler: andaaz.aws_handlers.upload_handler
+      Events:
+        AudioCreated:
+          Type: S3
+          Properties:
+            Bucket: !Ref AudioBucket
+            Events: s3:ObjectCreated:*
+            Filter: {S3Key: {Rules: [{Name: prefix, Value: audio/}]}}
+      Policies:
+        - DynamoDBCrudPolicy: {TableName: !Ref RecipesTable}
+        - Statement:
+            - Effect: Allow
+              Action: [s3:GetObject]
+              Resource: !Sub "arn:${AWS::Partition}:s3:::${AWS::StackName}-audio-${AWS::AccountId}/audio/*"
+            - Effect: Allow
+              Action: [s3:PutObject]
+              Resource: !Sub "arn:${AWS::Partition}:s3:::${AWS::StackName}-audio-${AWS::AccountId}/transcripts/*"
+            - Effect: Allow
+              Action: [s3:ListBucket]
+              Resource: !Sub "arn:${AWS::Partition}:s3:::${AWS::StackName}-audio-${AWS::AccountId}"
+            - Effect: Allow
+              Action: [transcribe:StartTranscriptionJob]
+              Resource: "*"
+
+  StructureFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      FunctionName: !Sub "${AWS::StackName}-structure"
+      Handler: andaaz.aws_handlers.structure_handler
+      Timeout: 300
+      MemorySize: 1024
+      Events:
+        TranscribeDone:
+          Type: EventBridgeRule
+          Properties:
+            Pattern:
+              source: [aws.transcribe]
+              detail-type: [Transcribe Job State Change]
+              detail:
+                TranscriptionJobStatus: [COMPLETED, FAILED]
+                TranscriptionJobName: [{prefix: andaaz-}]
+            RetryPolicy: {MaximumRetryAttempts: 3, MaximumEventAgeInSeconds: 900}
+      Policies:
+        - DynamoDBCrudPolicy: {TableName: !Ref RecipesTable}
+        - Statement:
+            - Effect: Allow
+              Action: [s3:GetObject]
+              Resource: !Sub "arn:${AWS::Partition}:s3:::${AWS::StackName}-audio-${AWS::AccountId}/transcripts/*"
+            - Effect: Allow
+              Action: [transcribe:GetTranscriptionJob]
+              Resource: "*"
+            - Effect: Allow
+              Action: [bedrock:InvokeModel, bedrock:InvokeModelWithResponseStream]
+              Resource:
+                - !Sub "arn:${AWS::Partition}:bedrock:${AWS::Region}:${AWS::AccountId}:inference-profile/${BedrockModelId}"
+                - !Sub "arn:${AWS::Partition}:bedrock:*::foundation-model/${BedrockFoundationModelPattern}"
+
+  StructureAsyncConfig:
+    Type: AWS::Lambda::EventInvokeConfig
+    Properties:
+      FunctionName: !Ref StructureFunction
+      Qualifier: $LATEST
+      # Lambda retries (not EventBridge's RetryPolicy) cover errors inside the function: a Transcribe API lag
+      # ("not finished yet") or a DynamoDB/throttle hiccup. Safe because every stage claims its status first.
+      MaximumRetryAttempts: 2
+      MaximumEventAgeInSeconds: 900
+
+  # ---------- observability ----------
+  ApiLogs: {Type: AWS::Logs::LogGroup, Properties: {LogGroupName: !Sub "/aws/lambda/${ApiFunction}", RetentionInDays: 14}}
+  UploadLogs: {Type: AWS::Logs::LogGroup, Properties: {LogGroupName: !Sub "/aws/lambda/${UploadFunction}", RetentionInDays: 14}}
+  StructureLogs: {Type: AWS::Logs::LogGroup, Properties: {LogGroupName: !Sub "/aws/lambda/${StructureFunction}", RetentionInDays: 14}}
+
+  AlertTopic:
+    Type: AWS::SNS::Topic
+    Condition: HasAlertEmail
+    Properties:
+      Subscription: [{Protocol: email, Endpoint: !Ref AlertEmail}]
+
+  PipelineErrorsAlarm:
+    Type: AWS::CloudWatch::Alarm
+    Condition: HasAlertEmail
+    Properties:
+      AlarmDescription: Andaaz Se Lambda errors
+      Namespace: AWS/Lambda
+      MetricName: Errors
+      Statistic: Sum
+      Period: 300
+      EvaluationPeriods: 1
+      Threshold: 1
+      ComparisonOperator: GreaterThanOrEqualToThreshold
+      TreatMissingData: notBreaching
+      Dimensions: [{Name: FunctionName, Value: !Ref StructureFunction}]
+      AlarmActions: [!Ref AlertTopic]
+
+  ApiErrorsAlarm:
+    Type: AWS::CloudWatch::Alarm
+    Condition: HasAlertEmail
+    Properties:
+      AlarmDescription: Andaaz Se API Lambda errors
+      Namespace: AWS/Lambda
+      MetricName: Errors
+      Statistic: Sum
+      Period: 300
+      EvaluationPeriods: 1
+      Threshold: 1
+      ComparisonOperator: GreaterThanOrEqualToThreshold
+      TreatMissingData: notBreaching
+      Dimensions: [{Name: FunctionName, Value: !Ref ApiFunction}]
+      AlarmActions: [!Ref AlertTopic]
+
+  MonthlyBudget:
+    Type: AWS::Budgets::Budget
+    Condition: HasAlertEmail
+    Properties:
+      Budget:
+        BudgetName: !Sub "${AWS::StackName}-monthly"
+        BudgetType: COST
+        TimeUnit: MONTHLY
+        BudgetLimit: {Amount: !Ref MonthlyBudgetUsd, Unit: USD}
+      NotificationsWithSubscribers:
+        - Notification: {NotificationType: ACTUAL, ComparisonOperator: GREATER_THAN, Threshold: 50}
+          Subscribers: [{SubscriptionType: EMAIL, Address: !Ref AlertEmail}]
+        - Notification: {NotificationType: FORECASTED, ComparisonOperator: GREATER_THAN, Threshold: 100}
+          Subscribers: [{SubscriptionType: EMAIL, Address: !Ref AlertEmail}]
+
+Outputs:
+  ApiUrl:
+    Description: Set this as VITE_API_BASE_URL in Amplify (no trailing slash).
+    Value: !Sub "https://${HttpApi}.execute-api.${AWS::Region}.amazonaws.com"
+  BucketName:
+    Value: !Ref AudioBucket
+  TableName:
+    Value: !Ref RecipesTable
+  StructureFunctionName:
+    Value: !Ref StructureFunction

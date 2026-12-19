@@ -1,0 +1,91 @@
+.editor {
+  overflow: hidden;
+}
+
+.inner {
+  margin: var(--space-2) 0 var(--space-3);
+  padding: var(--space-4);
+  border-radius: var(--radius-md);
+  background: rgb(255 253 246 / 0.85);
+  border: 1px solid rgb(36 23 14 / 0.12);
+  box-shadow: 0 6px 18px -12px rgb(36 23 14 / 0.5);
+  display: grid;
+  gap: var(--space-3);
+  font-family: var(--font-ui);
+  font-size: var(--text-sm);
+  line-height: 1.5;
+}
+
+.said {
+  color: var(--ink-700);
+}
+.said q {
+  font-family: var(--font-hand);
+  font-size: 1.1rem;
+  color: var(--ink-900);
+}
+
+.guess {
+  display: grid;
+  gap: var(--space-2);
+  justify-items: start;
+  padding: var(--space-3);
+  border-radius: var(--radius-sm);
+  background: var(--turmeric-100);
+  border-left: 3px solid var(--turmeric-500);
+}
+.guess small {
+  color: var(--ink-700);
+}
+
+.own {
+  border: 0;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: var(--space-2);
+}
+.own legend {
+  padding: 0;
+  margin-bottom: var(--space-2);
+  font-weight: 600;
+  color: var(--ink-700);
+}
+
+.fields {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  color: var(--ink-500);
+}
+
+.num,
+.unit,
+.note {
+  border: 1px solid rgb(36 23 14 / 0.22);
+  border-radius: var(--radius-sm);
+  background: #fff;
+  padding: 0.4rem 0.55rem;
+  color: var(--ink-900);
+}
+.num {
+  width: 5.2rem;
+}
+.unit {
+  min-width: 6rem;
+}
+.note {
+  width: 100%;
+}
+
+.error {
+  color: var(--kumkum-700);
+}
+
+.buttons {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: var(--space-2);
+}

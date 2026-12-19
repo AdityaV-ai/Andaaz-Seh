@@ -1,0 +1,119 @@
+.button {
+  --btn-bg: var(--ink-900);
+  --btn-fg: var(--paper-50);
+  --btn-border: var(--ink-900);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-2);
+  min-height: 44px;
+  padding: 0 var(--space-5);
+  border-radius: var(--radius-pill);
+  border: 1.5px solid var(--btn-border);
+  background: var(--btn-bg);
+  color: var(--btn-fg);
+  font-family: var(--font-ui);
+  font-size: var(--text-sm);
+  font-weight: 600;
+  letter-spacing: 0.01em;
+  text-decoration: none;
+  cursor: pointer;
+  user-select: none;
+  white-space: nowrap;
+  transition: transform var(--dur-fast) var(--ease-ink), background var(--dur-fast), box-shadow var(--dur-fast), opacity var(--dur-fast);
+}
+
+.button:hover:not(:disabled) {
+  transform: translateY(-1px);
+  box-shadow: 0 6px 16px -8px rgb(0 0 0 / 0.5);
+}
+
+.button:active:not(:disabled) {
+  transform: translateY(0);
+}
+
+.button:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.primary {
+  --btn-bg: var(--ink-900);
+  --btn-fg: var(--paper-50);
+  --btn-border: var(--ink-900);
+}
+
+.accent {
+  --btn-bg: var(--kumkum-600);
+  --btn-fg: #fff;
+  --btn-border: var(--kumkum-700);
+}
+.accent:hover:not(:disabled) {
+  --btn-bg: var(--kumkum-700);
+}
+
+.secondary {
+  --btn-bg: transparent;
+  --btn-fg: var(--ink-900);
+  --btn-border: color-mix(in srgb, var(--ink-900) 45%, transparent);
+}
+.secondary:hover:not(:disabled) {
+  --btn-bg: rgb(36 23 14 / 0.06);
+}
+
+.ghost {
+  --btn-bg: transparent;
+  --btn-fg: var(--ink-700);
+  --btn-border: transparent;
+  padding: 0 var(--space-3);
+}
+.ghost:hover:not(:disabled) {
+  --btn-bg: rgb(36 23 14 / 0.07);
+  box-shadow: none;
+}
+
+/* On the dark table instead of paper */
+.onTable {
+  --btn-bg: var(--paper-100);
+  --btn-fg: var(--ink-900);
+  --btn-border: var(--paper-100);
+}
+.onTableGhost {
+  --btn-bg: transparent;
+  --btn-fg: var(--table-text);
+  --btn-border: rgb(239 226 198 / 0.3);
+}
+.onTableGhost:hover:not(:disabled) {
+  --btn-bg: rgb(239 226 198 / 0.08);
+}
+
+.small {
+  min-height: 36px;
+  padding: 0 var(--space-4);
+  font-size: var(--text-xs);
+}
+
+.large {
+  min-height: 54px;
+  padding: 0 var(--space-6);
+  font-size: var(--text-md);
+}
+
+.block {
+  width: 100%;
+}
+
+.spinner {
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  border: 2px solid currentColor;
+  border-right-color: transparent;
+  animation: spin 0.7s linear infinite;
+}
+
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
+}

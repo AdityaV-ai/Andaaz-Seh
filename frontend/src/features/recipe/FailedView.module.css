@@ -1,0 +1,66 @@
+.page {
+  max-width: 640px;
+  margin: var(--space-6) auto;
+  padding: var(--space-6) var(--space-6) var(--space-6) 5rem;
+  display: grid;
+  gap: var(--space-4);
+}
+
+.margin {
+  position: absolute;
+  left: 1.1rem;
+  top: var(--space-6);
+  color: var(--kumkum-600);
+}
+
+.title {
+  font-family: var(--font-hand);
+  font-weight: 700;
+  font-size: 1.8rem;
+  line-height: calc(var(--line) * 1.25);
+}
+
+.reason {
+  font-family: var(--font-hand);
+  font-size: var(--hand-lg);
+  line-height: var(--line);
+  color: var(--kumkum-700);
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+  margin-top: var(--space-2);
+}
+
+.transcript {
+  margin-top: var(--space-3);
+  font-size: var(--text-sm);
+  color: var(--ink-700);
+}
+.transcript summary {
+  cursor: pointer;
+  font-weight: 600;
+}
+.transcript p {
+  margin-top: var(--space-2);
+  font-family: var(--font-hand);
+  font-size: var(--hand-md);
+  line-height: var(--line);
+  white-space: pre-wrap;
+}
+
+.code {
+  font-size: var(--text-xs);
+  color: var(--ink-300);
+}
+
+@media (max-width: 640px) {
+  .page {
+    padding: var(--space-5) var(--space-4) var(--space-5) 2.75rem;
+  }
+  .margin {
+    left: 0.35rem;
+  }
+}

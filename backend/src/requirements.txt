@@ -1,0 +1,8 @@
+# Runtime dependencies bundled into the Lambda functions by `sam build`.
+# boto3 is provided by the Lambda runtime but pinned here so behaviour matches local tests.
+fastapi==0.168.3
+mangum==0.22.0
+pydantic==2.14.4
+python-ulid==4.2.0
+boto3==1.45.5
+strands-agents==1.70.0
