@@ -97,8 +97,14 @@ class TestOfflineExtractor:
         r = run(CHAI_EN)
         ing = by_name(r)
         assert r.dish_name == "Masala chai"
+        # Regression (round 002): "making X for four people" kept the servings in the dish name.
+        assert run("Today we are making aloo gobhi for four people. Heat oil.").dish_name == "Aloo gobhi"
         assert ing["Sugar"].quantity.approx == ApproxRange(min=2, max=2, unit="tsp")
         assert ing["Milk"].quantity.approx == ApproxRange(min=0.5, max=0.5, unit="cup")
+        # Regression (round 002, found via Whisper): "half a cup" was read as "a cup" = 1 cup.
+        r2 = run("Then add half a cup of milk and boil it. Add one and a half cups of water.")
+        assert by_name(r2)["Milk"].quantity.approx == ApproxRange(min=0.5, max=0.5, unit="cup")
+        assert by_name(r2)["Water"].quantity.approx == ApproxRange(min=1.5, max=1.5, unit="cup")
         assert ing["Tea leaves"].quantity.text == "a little"
         assert r.steps[2].cue.text == "until it turns a deep brown colour"
 

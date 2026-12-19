@@ -1,7 +1,21 @@
 /** The only module that talks to the network. */
-import type { AppConfig, CreatedView, RecipeSummary, RecipeView, UpdateRecipe, UploadTarget } from "./types";
+import { identity } from "../lib/identity";
+import type {
+  AppConfig,
+  AuthorView,
+  CommentView,
+  CommunityCard,
+  CreatedAuthor,
+  CreatedView,
+  LoveView,
+  RecipeSummary,
+  RecipeView,
+  UpdateRecipe,
+  UploadTarget,
+} from "./types";
 
 const BASE = (import.meta.env.VITE_API_BASE_URL ?? "").replace(/\/$/, "");
+const AUTHOR_HEADER = "X-Andaaz-Author";
 
 export class ApiError extends Error {
   readonly code: string;
@@ -19,9 +33,14 @@ const OFFLINE_MESSAGE = "We can't reach the Andaaz Se server. Check your connect
 async function request<T>(path: string, init?: RequestInit): Promise<T> {
   let response: Response;
   try {
+    const token = identity.token();
     response = await fetch(`${BASE}${path}`, {
       ...init,
-      headers: { "Content-Type": "application/json", ...init?.headers },
+      headers: {
+        ...(init?.body ? { "Content-Type": "application/json" } : {}),
+        ...(token ? { [AUTHOR_HEADER]: token } : {}),
+        ...init?.headers,
+      },
     });
   } catch {
     throw new ApiError(0, "NETWORK", OFFLINE_MESSAGE);
@@ -57,7 +76,45 @@ export const api = {
   update: (id: string, patch: UpdateRecipe) =>
     request<RecipeView>(`/api/recipes/${encodeURIComponent(id)}`, { method: "PATCH", body: JSON.stringify(patch) }),
   retry: (id: string) => request<RecipeView>(`/api/recipes/${encodeURIComponent(id)}/retry`, { method: "POST" }),
+
+  // community
+  createAuthor: (displayName: string) =>
+    request<CreatedAuthor>("/api/authors", { method: "POST", body: JSON.stringify({ display_name: displayName }) }),
+  renameMe: (displayName: string) =>
+    request<AuthorView>("/api/authors/me", { method: "PATCH", body: JSON.stringify({ display_name: displayName }) }),
+  community: (params: { q?: string; lang?: string; sort?: "new" | "loved" }) => {
+    const qs = new URLSearchParams(Object.entries(params).filter(([, v]) => v) as [string, string][]);
+    return request<CommunityCard[]>(`/api/community?${qs}`);
+  },
+  publish: (id: string, shareTranscript: boolean) =>
+    request<RecipeView>(`/api/recipes/${encodeURIComponent(id)}/publish`, {
+      method: "POST",
+      body: JSON.stringify({ share_transcript: shareTranscript }),
+    }),
+  unpublish: (id: string) => request<RecipeView>(`/api/recipes/${encodeURIComponent(id)}/unpublish`, { method: "POST" }),
+  love: (id: string) => request<LoveView>(`/api/recipes/${encodeURIComponent(id)}/love`, { method: "POST" }),
+  comments: (id: string) => request<CommentView[]>(`/api/recipes/${encodeURIComponent(id)}/comments`),
+  addComment: (id: string, text: string) =>
+    request<CommentView>(`/api/recipes/${encodeURIComponent(id)}/comments`, { method: "POST", body: JSON.stringify({ text }) }),
+  deleteComment: (id: string, commentId: string) =>
+    request<void>(`/api/recipes/${encodeURIComponent(id)}/comments/${encodeURIComponent(commentId)}`, { method: "DELETE" }),
+  reportComment: (id: string, commentId: string) =>
+    request<void>(`/api/recipes/${encodeURIComponent(id)}/comments/${encodeURIComponent(commentId)}/report`, { method: "POST" }),
 };
+
+/** Make sure this device has a community identity, creating one with `name` if needed. */
+export async function ensureIdentity(name: string): Promise<void> {
+  const current = identity.get();
+  if (current) {
+    if (name.trim() && name.trim() !== current.name) {
+      const me = await api.renameMe(name.trim());
+      identity.set({ ...current, name: me.display_name });
+    }
+    return;
+  }
+  const created = await api.createAuthor(name.trim());
+  identity.set({ token: created.token, authorId: created.author.author_id, name: created.author.display_name });
+}
 
 /** PUT the audio straight to storage (S3 or the local server), reporting progress 0..1. */
 export function uploadBlob(target: UploadTarget, blob: Blob, onProgress: (fraction: number) => void): Promise<void> {

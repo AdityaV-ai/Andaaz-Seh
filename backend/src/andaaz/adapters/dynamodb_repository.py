@@ -4,14 +4,18 @@ from __future__ import annotations
 
 from typing import Any
 
+from boto3.dynamodb.conditions import Key
 from botocore.exceptions import ClientError
 
 from andaaz.adapters.record_updates import is_expired, with_fields, with_transition
+from andaaz.community_models import Author, Comment
 from andaaz.ports import RecordNotFound
-from andaaz.records import RecipeRecord
+from andaaz.records import RecipeRecord, Visibility
 from andaaz.status import Status
 
 _MAX_RETRIES = 5
+FEED_INDEX = "public-feed"
+FEED_PARTITION = "public"
 
 
 class DynamoRecipeRepository:
@@ -25,14 +29,20 @@ class DynamoRecipeRepository:
 
     @staticmethod
     def _item(record: RecipeRecord) -> dict[str, Any]:
-        return {
+        item: dict[str, Any] = {
             "recipe_id": record.recipe_id,
             "status": record.status.value,
-            "expires_at": record.expires_at,
             "updated_at": record.updated_at,
             "version": record.version,
             "doc": record.model_dump_json(),
         }
+        if record.expires_at is not None:  # no attribute = never expires (published recipes)
+            item["expires_at"] = record.expires_at
+        if record.visibility == Visibility.PUBLIC and record.published_at:
+            # Sparse GSI "public-feed": only published recipes carry these two attributes.
+            item["feed"] = FEED_PARTITION
+            item["published_at"] = record.published_at
+        return item
 
     def create(self, record: RecipeRecord) -> None:
         self._table.put_item(Item=self._item(record), ConditionExpression="attribute_not_exists(recipe_id)")
@@ -90,3 +100,62 @@ class DynamoRecipeRepository:
             if self._replace(record, updated):
                 return updated
         raise RuntimeError(f"Could not update {recipe_id}: too much contention")
+
+    def list_public(self, limit: int) -> list[RecipeRecord]:
+        resp = self._table.query(
+            IndexName=FEED_INDEX,
+            KeyConditionExpression=Key("feed").eq(FEED_PARTITION),
+            ScanIndexForward=False,
+            Limit=limit,
+        )
+        records = [RecipeRecord.model_validate_json(item["doc"]) for item in resp.get("Items", [])]
+        # GSIs are eventually consistent: drop anything unpublished since.
+        return [r for r in records if r.visibility == Visibility.PUBLIC]
+
+
+class DynamoAuthorRepository:
+    """Table keyed by token_hash, so each request's identity is a single GetItem."""
+
+    def __init__(self, table: Any):
+        self._table = table
+
+    def create(self, author: Author) -> None:
+        self._table.put_item(
+            Item={"token_hash": author.token_hash, "doc": author.model_dump_json()},
+            ConditionExpression="attribute_not_exists(token_hash)",
+        )
+
+    def by_token_hash(self, token_hash: str) -> Author | None:
+        item = self._table.get_item(Key={"token_hash": token_hash}).get("Item")
+        return Author.model_validate_json(item["doc"]) if item else None
+
+    def rename(self, token_hash: str, display_name: str) -> Author:
+        author = self.by_token_hash(token_hash)
+        if author is None:
+            raise RecordNotFound(token_hash)
+        author = author.model_copy(update={"display_name": display_name})
+        self._table.put_item(Item={"token_hash": token_hash, "doc": author.model_dump_json()})
+        return author
+
+
+class DynamoCommentRepository:
+    """Table keyed by recipe_id (PK) + comment_id (SK, a ULID, so it sorts by time)."""
+
+    def __init__(self, table: Any):
+        self._table = table
+
+    def add(self, comment: Comment) -> None:
+        self.save(comment)
+
+    def list_for_recipe(self, recipe_id: str, limit: int = 200) -> list[Comment]:
+        resp = self._table.query(KeyConditionExpression=Key("recipe_id").eq(recipe_id), Limit=limit)
+        return [Comment.model_validate_json(i["doc"]) for i in resp.get("Items", [])]
+
+    def get(self, recipe_id: str, comment_id: str) -> Comment | None:
+        item = self._table.get_item(Key={"recipe_id": recipe_id, "comment_id": comment_id}).get("Item")
+        return Comment.model_validate_json(item["doc"]) if item else None
+
+    def save(self, comment: Comment) -> None:
+        self._table.put_item(
+            Item={"recipe_id": comment.recipe_id, "comment_id": comment.comment_id, "doc": comment.model_dump_json()}
+        )

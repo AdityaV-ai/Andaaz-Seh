@@ -177,8 +177,11 @@ class TestLambdaHandlers:
         from conftest import FakeTranscriber
         from andaaz.container import Container
 
+        from conftest import make_community
+
         service = make_service(tmp_path, transcriber=FakeTranscriber())
-        monkeypatch.setattr(h, "_container", Container(settings=Settings(), service=service))
+        container = Container(settings=Settings(), service=service, community=make_community(tmp_path, service))
+        monkeypatch.setattr(h, "_container", container)
         return h, service
 
     def test_s3_event_then_eventbridge_event(self, handlers):

@@ -170,6 +170,8 @@ def _dish_name(text: str) -> tuple[str, tuple[int, int]] | None:
         if m:
             dish = re.sub(r"^(?:a|an|the|ek)\s+", "", m.group("dish").strip(), flags=re.IGNORECASE)
             dish = re.sub(r"\s+(?:recipe|today|aaj)$", "", dish, flags=re.IGNORECASE)
+            # "aloo gobhi for four people" / "aloo gobhi chaar logon ke liye" -> "aloo gobhi"
+            dish = re.sub(r"\s+(?:for\s+\S+\s+(?:people|persons|of us)|\S+\s+logon\s+ke\s+liye)\b.*$", "", dish, flags=re.IGNORECASE)
             if 2 <= len(dish) <= 50:
                 return dish[:1].upper() + dish[1:], m.span("dish")
     return None

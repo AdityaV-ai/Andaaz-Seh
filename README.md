@@ -38,17 +38,28 @@ npm run dev
 
 Open http://localhost:5173.
 
+**Local voice (optional, recommended):** install the open-source Whisper speech-to-text and voice recipes work offline too. The model (~480 MB, "small") downloads once on first use:
+
+```powershell
+cd backend
+uv pip install --python .venv\Scripts\python.exe -e ".[local-voice]"
+```
+
 ### What works locally
 
-With no AWS configured, the backend uses local adapters: SQLite, files on disk, and a deterministic **offline extractor** that knows common Indian ingredients, Hindi and English amounts ("chutki bhar", "do chammach"), and cues. **Write it out** works end to end. **Record** and **Upload** are switched off and explained in the UI, because speech-to-text needs Amazon Transcribe. Each adapter can be switched to AWS separately (see `backend/.env.example` and [docs/DEPLOY_AWS.md §5](docs/DEPLOY_AWS.md)).
+With no AWS configured, the backend uses local adapters: SQLite, files on disk, **Whisper** (if installed) for speech-to-text with the words streamed live to the page, and a deterministic **offline extractor** that knows common Indian ingredients, Hindi and English amounts ("chutki bhar", "do chammach") and cues. Record, Upload, Write, the community feed, loves and comments all work end to end. Without Whisper, Record and Upload are switched off and the UI says why. Each adapter can be switched to AWS separately (see `backend/.env.example` and [docs/DEPLOY_AWS.md §5](docs/DEPLOY_AWS.md)).
 
 | Port | Local (default) | AWS |
 |---|---|---|
-| Recipe store | SQLite | DynamoDB |
+| Recipe, author, comment stores | SQLite | DynamoDB (3 tables, sparse feed index) |
 | Audio storage | disk + signed local upload URL | S3 + presigned PUT |
-| Speech-to-text | none | Amazon Transcribe (hi-IN + en-IN) |
+| Speech-to-text | Whisper via faster-whisper (if installed), else none | Amazon Transcribe (hi-IN + en-IN) |
 | Structuring | offline rules | Strands Agents + Claude on Bedrock |
 | Background work | thread pool | S3 events, EventBridge, async Lambda |
+
+### Community
+
+Recipes can be shared to **Sabki rasoi**, the community kitchen: a searchable feed with loves and comments. Identity is deliberately light until real accounts exist: a display name plus a secret token stored on the device (only its hash is kept on the server). Whoever shares a recipe owns it; only they can edit or take it down, and the full transcript stays private unless they choose to show it.
 
 ## Tests
 

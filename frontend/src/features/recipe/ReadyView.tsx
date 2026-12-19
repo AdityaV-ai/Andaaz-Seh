@@ -1,5 +1,5 @@
 import { AnimatePresence, motion } from "motion/react";
-import { useState } from "react";
+import { useMemo, useState } from "react";
 
 import { ApiError, api } from "../../api/client";
 import type { Confirmation, RecipeView, UpdateRecipe } from "../../api/types";
@@ -9,6 +9,8 @@ import { Icon } from "../../components/Icon";
 import { Paper } from "../../components/Paper";
 import { Stamp } from "../../components/Stamp";
 import { useToast } from "../../components/Toast";
+import { RevealProvider } from "../../components/Typewriter";
+import { Comments, LoveButton, SharePanel } from "../community/RecipeCommunity";
 import { book, useBookIds } from "../../lib/book";
 import { extractorLabel, languageList } from "../../lib/format";
 import { copyText as copyToClipboard } from "../../lib/clipboard";
@@ -44,6 +46,7 @@ export function ReadyView({ recipe, onChange, reveal }: Props) {
   const [savingId, setSavingId] = useState<string | null>(null);
   const [justConfirmed, setJustConfirmed] = useState<string | null>(null);
   const inBook = useBookIds().includes(recipe.recipe_id);
+  const editable = recipe.can_edit;
   const needsConfirm = r.ingredients.filter((i) => i.needs_confirmation);
   const allConfirmed = needsConfirm.length > 0 && recipe.pending_confirmations === 0;
 
@@ -105,39 +108,61 @@ export function ReadyView({ recipe, onChange, reveal }: Props) {
 
   const container = {
     hidden: {},
-    show: { transition: { staggerChildren: reveal ? 0.09 : 0.025 } },
+    show: { transition: { staggerChildren: reveal ? 0 : 0.025 } },
   };
 
+  // When we just watched this recipe being processed, write it out line by line in reading order.
+  const revealLines = useMemo<[string, string][]>(
+    () => [
+      ...r.ingredients.map((i): [string, string] => [`ing-${i.id}`, i.name]),
+      ...r.steps.map((s): [string, string] => [`step-${s.id}`, s.instruction]),
+    ],
+    // Only the first render's lines matter; later edits shouldn't restart the reveal.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [],
+  );
+
   return (
+    <RevealProvider lines={revealLines} enabled={reveal}>
     <motion.article className={styles.book} initial="hidden" animate="show" variants={container}>
       {/* ---------- Title page ---------- */}
       <Paper className={styles.titlePage} stain="b">
         <div className={styles.titleRow}>
           <div className={styles.titleBlock}>
-            <EditableText
-              as="h1"
-              className={styles.dishTitle}
-              value={recipe.title}
-              placeholder="Name this recipe"
-              label="Recipe name"
-              maxLength={160}
-              onSave={async (title) => {
-                if (!(await patch({ title }))) throw new Error("save failed");
-              }}
-            />
-            <div className={styles.kitchen}>
-              <span>From the kitchen of</span>
+            {editable ? (
               <EditableText
-                className={styles.cookName}
-                value={recipe.cook_name}
-                placeholder="add a name"
-                label="Cook's name"
-                maxLength={80}
-                onSave={async (cook_name) => {
-                  if (!(await patch({ cook_name }))) throw new Error("save failed");
+                as="h1"
+                className={styles.dishTitle}
+                value={recipe.title}
+                placeholder="Name this recipe"
+                label="Recipe name"
+                maxLength={160}
+                onSave={async (title) => {
+                  if (!(await patch({ title }))) throw new Error("save failed");
                 }}
               />
-            </div>
+            ) : (
+              <h1 className={styles.dishTitle}>{recipe.title ?? "A family recipe"}</h1>
+            )}
+            {editable || recipe.cook_name ? (
+              <div className={styles.kitchen}>
+                <span>From the kitchen of</span>
+                {editable ? (
+                  <EditableText
+                    className={styles.cookName}
+                    value={recipe.cook_name}
+                    placeholder="add a name"
+                    label="Cook's name"
+                    maxLength={80}
+                    onSave={async (cook_name) => {
+                      if (!(await patch({ cook_name }))) throw new Error("save failed");
+                    }}
+                  />
+                ) : (
+                  <span className={styles.cookName}>{recipe.cook_name}</span>
+                )}
+              </div>
+            ) : null}
           </div>
           {allConfirmed ? (
             <Stamp tone="red" pressed rotate={-12} className={styles.bigStamp}>
@@ -157,6 +182,7 @@ export function ReadyView({ recipe, onChange, reveal }: Props) {
           <LinkButton to={`/r/${recipe.recipe_id}/cook`} variant="primary" icon="pot">
             Cook mode
           </LinkButton>
+          <LoveButton recipe={recipe} onChange={onChange} />
           <Button variant="secondary" icon="share" onClick={share}>
             Share
           </Button>
@@ -189,12 +215,14 @@ export function ReadyView({ recipe, onChange, reveal }: Props) {
               <span className={styles.bannerChip}>?</span>
               <p>
                 <strong>{pendingSummary(acceptable.length, recipe.pending_confirmations - acceptable.length)}</strong>{" "}
-                Tap each amber amount to confirm it or write what's really used. Nothing is assumed silently.
+                {editable
+                  ? "Tap each amber amount to confirm it or write what's really used. Nothing is assumed silently."
+                  : "The amber amounts haven't been confirmed by the family yet, so treat them as a starting point."}
               </p>
               <span className={styles.progress} aria-label={`${needsConfirm.length - recipe.pending_confirmations} of ${needsConfirm.length} confirmed`}>
                 {needsConfirm.length - recipe.pending_confirmations}/{needsConfirm.length}
               </span>
-              {acceptable.length > 1 ? (
+              {editable && acceptable.length > 1 ? (
                 <div className={styles.bannerAction}>
                   {confirmingAll ? (
                     <>
@@ -216,6 +244,7 @@ export function ReadyView({ recipe, onChange, reveal }: Props) {
             </motion.div>
           ) : null}
         </AnimatePresence>
+        <SharePanel recipe={recipe} onChange={onChange} />
       </Paper>
 
       {/* ---------- The open book: ingredients | method ---------- */}
@@ -230,6 +259,7 @@ export function ReadyView({ recipe, onChange, reveal }: Props) {
             showSources={showSources}
             savingId={savingId}
             justConfirmed={justConfirmed}
+            readOnly={!editable}
             onConfirm={confirm}
             onClear={(id) => patch({ clear_confirmations: [id] }, id)}
           />
@@ -266,6 +296,9 @@ export function ReadyView({ recipe, onChange, reveal }: Props) {
           </details>
         </Paper>
       ) : null}
+
+      <Comments recipe={recipe} onCountChange={(n) => onChange({ ...recipe, comment_count: n })} />
     </motion.article>
+    </RevealProvider>
   );
 }

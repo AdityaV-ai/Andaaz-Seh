@@ -6,6 +6,7 @@ from dataclasses import dataclass, field
 from enum import StrEnum
 from typing import Protocol
 
+from andaaz.community_models import Author, Comment
 from andaaz.records import RecipeRecord
 from andaaz.schema import ExtractedRecipe
 from andaaz.status import Status
@@ -31,6 +32,30 @@ class RecipeRepository(Protocol):
     def update(self, recipe_id: str, **fields) -> RecipeRecord:
         """Set non-status fields (confirmations, title, …). Raise RecordNotFound if missing."""
         ...
+
+    def list_public(self, limit: int) -> list[RecipeRecord]:
+        """Published recipes, newest first."""
+        ...
+
+
+class AuthorRepository(Protocol):
+    def create(self, author: Author) -> None: ...
+
+    def by_token_hash(self, token_hash: str) -> Author | None: ...
+
+    def rename(self, token_hash: str, display_name: str) -> Author: ...
+
+
+class CommentRepository(Protocol):
+    def add(self, comment: Comment) -> None: ...
+
+    def list_for_recipe(self, recipe_id: str, limit: int = 200) -> list[Comment]:
+        """Oldest first."""
+        ...
+
+    def get(self, recipe_id: str, comment_id: str) -> Comment | None: ...
+
+    def save(self, comment: Comment) -> None: ...
 
 
 @dataclass(frozen=True)

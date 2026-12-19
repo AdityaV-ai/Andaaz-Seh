@@ -1,5 +1,7 @@
 import { AnimatePresence, motion } from "motion/react";
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
+
+import { RevealText, useRevealLine } from "../../components/Typewriter";
 
 import type { Confirmation, Ingredient } from "../../api/types";
 import { Icon } from "../../components/Icon";
@@ -15,11 +17,13 @@ interface Props {
   showSources: boolean;
   savingId: string | null;
   justConfirmed: string | null;
+  /** Visitors who don't own a shared recipe can read amounts but not confirm them. */
+  readOnly?: boolean;
   onConfirm: (id: string, c: Confirmation) => Promise<boolean>;
   onClear: (id: string) => Promise<boolean>;
 }
 
-export function IngredientList({ ingredients, confirmations, showSources, savingId, justConfirmed, onConfirm, onClear }: Props) {
+export function IngredientList({ ingredients, confirmations, showSources, savingId, justConfirmed, readOnly = false, onConfirm, onClear }: Props) {
   const [open, setOpen] = useState<string | null>(null);
 
   if (!ingredients.length) {
@@ -32,19 +36,22 @@ export function IngredientList({ ingredients, confirmations, showSources, saving
         const amount = amountFor(ing, confirmations[ing.id]);
         const isOpen = open === ing.id;
         return (
-          <motion.li key={ing.id} className={styles.ingredient} variants={inkLine} custom={i}>
+          <IngredientRow key={ing.id} id={ing.id} index={i}>
             <div className={styles.ingredientLine}>
               <button
                 type="button"
                 className={`${styles.chip} ${styles[amount.state]}`}
-                onClick={() => setOpen(isOpen ? null : ing.id)}
+                onClick={() => !readOnly && setOpen(isOpen ? null : ing.id)}
+                disabled={readOnly}
                 aria-expanded={isOpen}
-                aria-label={`${ing.name}: ${amount.label}. ${amount.state === "assumed" || amount.state === "missing" ? "Needs confirming." : ""} Edit amount`}
+                aria-label={`${ing.name}: ${amount.label}. ${amount.state === "assumed" || amount.state === "missing" ? "Needs confirming." : ""}${readOnly ? "" : " Edit amount"}`}
               >
                 {amount.label}
                 {amount.state === "assumed" || amount.state === "missing" ? <span className={styles.q} aria-hidden>?</span> : null}
               </button>
-              <span className={styles.ingredientName}>{ing.name}</span>
+              <span className={styles.ingredientName}>
+                <RevealText id={`ing-${ing.id}`} text={ing.name} />
+              </span>
               {amount.state === "confirmed" ? (
                 <Stamp tone="green" pressed={justConfirmed === ing.id} rotate={-6} className={styles.pakka}>
                   Pakka
@@ -70,10 +77,25 @@ export function IngredientList({ ingredients, confirmations, showSources, saving
                 />
               ) : null}
             </AnimatePresence>
-          </motion.li>
+          </IngredientRow>
         );
       })}
     </ul>
+  );
+}
+
+/** A row that stays invisible until the page reveal reaches it, then fades in as its name is typed. */
+function IngredientRow({ id, index, children }: { id: string; index: number; children: ReactNode }) {
+  const { phase } = useRevealLine(`ing-${id}`, "");
+  return (
+    <motion.li
+      className={styles.ingredient}
+      variants={inkLine}
+      custom={index}
+      style={phase === "hidden" ? { visibility: "hidden" } : undefined}
+    >
+      {children}
+    </motion.li>
   );
 }
 

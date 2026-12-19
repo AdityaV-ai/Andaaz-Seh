@@ -271,7 +271,11 @@
   border: 1.5px solid transparent;
   transition: transform var(--dur-fast) var(--ease-ink), box-shadow var(--dur-fast);
 }
-.chip:hover {
+.chip:disabled {
+  cursor: default;
+  opacity: 1;
+}
+.chip:hover:not(:disabled) {
   transform: translateY(-1px) rotate(-1deg);
   box-shadow: 0 4px 10px -6px rgb(36 23 14 / 0.6);
 }

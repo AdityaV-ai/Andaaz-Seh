@@ -1,0 +1,56 @@
+.backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  display: grid;
+  place-items: center;
+  padding: var(--space-4);
+  background: rgb(10 6 3 / 0.6);
+  backdrop-filter: blur(2px);
+}
+
+.wrap {
+  width: min(100%, 460px);
+}
+
+.card {
+  padding: var(--space-6) var(--space-6) var(--space-5);
+}
+
+.title {
+  font-family: var(--font-hand);
+  font-size: 1.7rem;
+  line-height: 1.2;
+}
+
+.body {
+  margin-top: var(--space-2);
+  font-size: var(--text-sm);
+  color: var(--ink-700);
+}
+
+.input {
+  width: 100%;
+  margin-top: var(--space-4);
+  border: 0;
+  border-bottom: 2px solid var(--ink-700);
+  background: transparent;
+  font-family: var(--font-hand);
+  font-size: 1.35rem;
+  color: var(--ink-900);
+  padding: 0.2rem 0;
+  outline: none;
+}
+
+.error {
+  margin-top: var(--space-2);
+  color: var(--kumkum-700);
+  font-size: var(--text-sm);
+}
+
+.actions {
+  margin-top: var(--space-5);
+  display: flex;
+  justify-content: flex-end;
+  gap: var(--space-2);
+}

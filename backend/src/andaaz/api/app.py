@@ -6,7 +6,7 @@ import logging
 import re
 from typing import Annotated
 
-from fastapi import FastAPI, HTTPException, Query, Request
+from fastapi import Depends, FastAPI, Query, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse, Response
@@ -14,15 +14,25 @@ from pydantic import Field
 
 from andaaz.adapters.local_storage import LocalBlobStorage
 from andaaz.api.models import (
+    AuthorView,
+    CommentBody,
+    CommentView,
+    CommunityCard,
     ConfigView,
     CreateAudioRecipe,
+    CreatedAuthor,
     CreatedView,
     CreateTextRecipe,
+    LoveView,
+    NameBody,
+    PublishBody,
     RecipeSummary,
     RecipeView,
     UpdateRecipe,
     UploadView,
 )
+from andaaz.community import Forbidden, NeedsIdentity, is_owner
+from andaaz.community_models import Author
 from andaaz.audio_formats import MAX_UPLOAD_BYTES, base_type
 from andaaz.container import Container
 from andaaz.ports import RecordNotFound
@@ -43,10 +53,23 @@ def _check_id(recipe_id: str) -> None:
         raise RecordNotFound(recipe_id)
 
 
+AUTHOR_HEADER = "X-Andaaz-Author"
+
+
+def _viewer(request: Request) -> Author | None:
+    """The lightweight author behind this request, if the browser sent its token."""
+    return request.app.state.community.identify(request.headers.get(AUTHOR_HEADER))
+
+
+Viewer = Annotated[Author | None, Depends(_viewer)]
+
+
 def create_app(container: Container) -> FastAPI:
     service = container.service
+    community = container.community
     settings = container.settings
-    app = FastAPI(title="Andaaz Se API", version="0.1.0", docs_url="/api/docs", openapi_url="/api/openapi.json")
+    app = FastAPI(title="Andaaz Se API", version="0.2.0", docs_url="/api/docs", openapi_url="/api/openapi.json")
+    app.state.community = community
 
     # Unexpected errors become a readable JSON 500 *inside* the CORS middleware, so a browser on another
     # origin can still read the message (an Exception handler would run outside CORS and lose the headers).
@@ -62,8 +85,8 @@ def create_app(container: Container) -> FastAPI:
     app.add_middleware(
         CORSMiddleware,
         allow_origins=list(settings.allowed_origins),
-        allow_methods=["GET", "POST", "PATCH", "PUT", "OPTIONS"],
-        allow_headers=["Content-Type"],
+        allow_methods=["GET", "POST", "PATCH", "PUT", "DELETE", "OPTIONS"],
+        allow_headers=["Content-Type", AUTHOR_HEADER],
         max_age=600,
     )
 
@@ -75,14 +98,22 @@ def create_app(container: Container) -> FastAPI:
     async def _invalid(_: Request, exc: InvalidRequest) -> JSONResponse:
         return _error(422 if exc.code not in ("NOT_READY", "NOT_FAILED") else 409, exc.code, exc.message)
 
+    @app.exception_handler(Forbidden)
+    async def _forbidden(_: Request, exc: Forbidden) -> JSONResponse:
+        return _error(403, exc.code, exc.message)
+
+    @app.exception_handler(NeedsIdentity)
+    async def _needs_identity(_: Request, exc: NeedsIdentity) -> JSONResponse:
+        return _error(401, exc.code, exc.message)
+
     @app.exception_handler(RequestValidationError)
     async def _validation(_: Request, exc: RequestValidationError) -> JSONResponse:
         first = exc.errors()[0] if exc.errors() else {}
         where = ".".join(str(p) for p in first.get("loc", [])[1:])
         return _error(422, "INVALID_REQUEST", f"Invalid request{f' ({where})' if where else ''}: {first.get('msg', '')}".strip())
 
-    def view(record) -> RecipeView:
-        return RecipeView.of(record, service.can_retry(record))
+    def view(record, me: Author | None = None) -> RecipeView:
+        return RecipeView.of(record, service.can_retry(record), me)
 
     @app.get("/api/health")
     def health() -> dict:
@@ -93,12 +124,15 @@ def create_app(container: Container) -> FastAPI:
         return ConfigView.of(service.capabilities())
 
     @app.post("/api/recipes", response_model=CreatedView, status_code=201)
-    def create(body: Annotated[CreateAudioRecipe | CreateTextRecipe, Field(discriminator="source")]) -> CreatedView:
+    def create(
+        body: Annotated[CreateAudioRecipe | CreateTextRecipe, Field(discriminator="source")], me: Viewer
+    ) -> CreatedView:
+        owner = me.author_id if me else None
         if isinstance(body, CreateAudioRecipe):
-            record, target = service.create_audio(body.content_type, body.size_bytes)
-            return CreatedView(recipe=view(record), upload=UploadView(**target.__dict__))
-        record = service.create_text(body.text, body.cook_name)
-        return CreatedView(recipe=view(service.get(record.recipe_id)))
+            record, target = service.create_audio(body.content_type, body.size_bytes, owner_id=owner)
+            return CreatedView(recipe=view(record, me), upload=UploadView(**target.__dict__))
+        record = service.create_text(body.text, body.cook_name, owner_id=owner)
+        return CreatedView(recipe=view(service.get(record.recipe_id), me))
 
     @app.get("/api/recipes", response_model=list[RecipeSummary])
     def book(ids: Annotated[str, Query(max_length=MAX_BOOK_IDS * 27)] = "") -> list[RecipeSummary]:
@@ -116,21 +150,22 @@ def create_app(container: Container) -> FastAPI:
         return out
 
     @app.get("/api/recipes/{recipe_id}", response_model=RecipeView)
-    def get(recipe_id: str) -> RecipeView:
+    def get(recipe_id: str, me: Viewer) -> RecipeView:
         _check_id(recipe_id)
-        return view(service.get(recipe_id))
+        return view(service.get(recipe_id), me)
 
     @app.patch("/api/recipes/{recipe_id}", response_model=RecipeView)
-    def update(recipe_id: str, body: UpdateRecipe) -> RecipeView:
+    def update(recipe_id: str, body: UpdateRecipe, me: Viewer) -> RecipeView:
         _check_id(recipe_id)
+        community.require_editor(service.get(recipe_id), me)
         record = service.update(
             recipe_id, confirmations=body.confirmations, title=body.title,
             cook_name=body.cook_name, clear=body.clear_confirmations,
         )
-        return view(record)
+        return view(record, me)
 
     @app.post("/api/recipes/{recipe_id}/uploaded", response_model=RecipeView)
-    def uploaded(recipe_id: str) -> RecipeView:
+    def uploaded(recipe_id: str, me: Viewer) -> RecipeView:
         """The browser calls this after its PUT succeeds. On AWS the S3 event does the same; both are safe."""
         _check_id(recipe_id)
         record = service.get(recipe_id)
@@ -138,12 +173,91 @@ def create_app(container: Container) -> FastAPI:
             if not service.storage.exists(record.audio_key):
                 raise InvalidRequest("UPLOAD_MISSING", "The recording didn't arrive. Please try uploading again.")
             service.on_audio_uploaded(record.audio_key)
-        return view(service.get(recipe_id))
+        return view(service.get(recipe_id), me)
 
     @app.post("/api/recipes/{recipe_id}/retry", response_model=RecipeView)
-    def retry(recipe_id: str) -> RecipeView:
+    def retry(recipe_id: str, me: Viewer) -> RecipeView:
         _check_id(recipe_id)
-        return view(service.retry(recipe_id))
+        community.require_editor(service.get(recipe_id), me)
+        return view(service.retry(recipe_id), me)
+
+    # ---------- community ----------
+
+    @app.post("/api/authors", response_model=CreatedAuthor, status_code=201)
+    def create_author(body: NameBody) -> CreatedAuthor:
+        author, token = community.create_author(body.display_name)
+        return CreatedAuthor(author=AuthorView(author_id=author.author_id, display_name=author.display_name), token=token)
+
+    @app.get("/api/authors/me", response_model=AuthorView)
+    def whoami(me: Viewer) -> AuthorView:
+        if me is None:
+            raise NeedsIdentity()
+        return AuthorView(author_id=me.author_id, display_name=me.display_name)
+
+    @app.patch("/api/authors/me", response_model=AuthorView)
+    def rename(body: NameBody, request: Request) -> AuthorView:
+        token = request.headers.get(AUTHOR_HEADER, "")
+        if community.identify(token) is None:
+            raise NeedsIdentity()
+        author = community.rename(token, body.display_name)
+        return AuthorView(author_id=author.author_id, display_name=author.display_name)
+
+    @app.get("/api/community", response_model=list[CommunityCard])
+    def feed(
+        q: Annotated[str, Query(max_length=100)] = "",
+        lang: Annotated[str, Query(max_length=10)] = "",
+        sort: Annotated[str, Query(pattern="^(new|loved)$")] = "new",
+    ) -> list[CommunityCard]:
+        return [CommunityCard.of(r) for r in community.feed(q, lang, sort)]
+
+    @app.post("/api/recipes/{recipe_id}/publish", response_model=RecipeView)
+    def publish(recipe_id: str, body: PublishBody, me: Viewer) -> RecipeView:
+        _check_id(recipe_id)
+        return view(community.publish(recipe_id, me, body.share_transcript), me)
+
+    @app.post("/api/recipes/{recipe_id}/unpublish", response_model=RecipeView)
+    def unpublish(recipe_id: str, me: Viewer) -> RecipeView:
+        _check_id(recipe_id)
+        return view(community.unpublish(recipe_id, me), me)
+
+    @app.post("/api/recipes/{recipe_id}/love", response_model=LoveView)
+    def love(recipe_id: str, me: Viewer) -> LoveView:
+        _check_id(recipe_id)
+        record = community.toggle_love(recipe_id, me)
+        return LoveView(love_count=len(record.lovers), loved_by_me=bool(me and me.author_id in record.lovers))
+
+    def comment_view(c, me, recipe_owner: bool) -> CommentView:
+        mine = bool(me and c.author_id == me.author_id)
+        return CommentView(
+            comment_id=c.comment_id, author_name=c.author_name, text=c.text, created_at=c.created_at,
+            mine=mine, can_delete=mine or recipe_owner,
+        )
+
+    @app.get("/api/recipes/{recipe_id}/comments", response_model=list[CommentView])
+    def comments(recipe_id: str, me: Viewer) -> list[CommentView]:
+        _check_id(recipe_id)
+        owner = is_owner(service.get(recipe_id), me)
+        return [comment_view(c, me, owner) for c in community.list_comments(recipe_id)]
+
+    @app.post("/api/recipes/{recipe_id}/comments", response_model=CommentView, status_code=201)
+    def add_comment(recipe_id: str, body: CommentBody, me: Viewer) -> CommentView:
+        _check_id(recipe_id)
+        comment = community.add_comment(recipe_id, me, body.text)
+        return comment_view(comment, me, is_owner(service.get(recipe_id), me))
+
+    @app.delete("/api/recipes/{recipe_id}/comments/{comment_id}", status_code=204)
+    def delete_comment(recipe_id: str, comment_id: str, me: Viewer) -> Response:
+        _check_id(recipe_id)
+        _check_id(comment_id)
+        community.delete_comment(recipe_id, comment_id, me)
+        return Response(status_code=204)
+
+    @app.post("/api/recipes/{recipe_id}/comments/{comment_id}/report", status_code=204)
+    def report_comment(recipe_id: str, comment_id: str, me: Viewer) -> Response:
+        _check_id(recipe_id)
+        _check_id(comment_id)
+        community.report_comment(recipe_id, comment_id, me)
+        return Response(status_code=204)
 
     if isinstance(service.storage, LocalBlobStorage):
         storage: LocalBlobStorage = service.storage

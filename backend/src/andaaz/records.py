@@ -19,6 +19,11 @@ class Source(StrEnum):
     TEXT = "text"
 
 
+class Visibility(StrEnum):
+    UNLISTED = "unlisted"  # anyone with the link
+    PUBLIC = "public"      # also listed in the community feed
+
+
 class ErrorInfo(BaseModel):
     code: str
     message: str = Field(description="Readable, safe to show to the user.")
@@ -30,11 +35,12 @@ class RecipeRecord(BaseModel):
     source: Source
     created_at: str
     updated_at: str
-    expires_at: int = Field(description="Epoch seconds; DynamoDB TTL attribute.")
+    expires_at: int | None = Field(description="Epoch seconds; DynamoDB TTL attribute. None = kept (published recipes).")
     audio_key: str | None = None
     audio_content_type: str | None = None
     transcript_key: str | None = None
     transcript: str | None = None
+    live_transcript: str | None = Field(default=None, description="Words heard so far, while transcribing (where the transcriber streams).")
     languages: list[str] = Field(default_factory=list)
     recipe: Recipe | None = None
     confirmations: dict[str, Confirmation] = Field(default_factory=dict)
@@ -44,9 +50,14 @@ class RecipeRecord(BaseModel):
     timings: dict[str, str] = Field(default_factory=dict, description="Status -> ISO time it was entered.")
     attempts: int = 0
     version: int = Field(default=0, description="Incremented on every write; used for optimistic locking.")
-    # Reserved for Phase E (accounts); unused until then.
+    # Community. owner_id is a lightweight author id (see andaaz.community) until real accounts arrive.
     owner_id: str | None = None
-    visibility: str = "unlisted"
+    visibility: Visibility = Visibility.UNLISTED
+    published_at: str | None = None
+    author_name: str | None = Field(default=None, description="Publisher's display name, captured at publish time.")
+    share_transcript: bool = Field(default=False, description="Whether the public page shows the full transcript.")
+    lovers: list[str] = Field(default_factory=list, description="Author ids who loved this recipe.")
+    comment_count: int = 0
 
 
 def now_iso() -> str:

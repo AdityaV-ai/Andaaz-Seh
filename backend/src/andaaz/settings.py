@@ -20,14 +20,17 @@ def _env(name: str, default: str | None = None) -> str | None:
 class Settings:
     repository: str = "sqlite"          # sqlite | dynamodb
     storage: str = "local"              # local | s3
-    transcriber: str = "none"           # none | aws
+    transcriber: str = "auto"           # auto (whisper if installed, else none) | whisper | none | aws
     extractor: str = "offline"          # offline | bedrock
     scheduler: str = "thread"           # thread | lambda | inline
     aws_region: str = "ap-south-1"
     table_name: str | None = None
+    authors_table: str | None = None
+    comments_table: str | None = None
     bucket_name: str | None = None
     structurer_function: str | None = None
     bedrock_model_id: str = "in.anthropic.claude-sonnet-5"
+    whisper_model: str = "small"
     bedrock_region: str | None = None
     transcribe_languages: tuple[str, ...] = ("en-IN", "hi-IN")
     data_dir: Path = Path(".data")
@@ -42,14 +45,17 @@ class Settings:
         return cls(
             repository=_env("ANDAAZ_REPOSITORY", "sqlite"),
             storage=_env("ANDAAZ_STORAGE", "local"),
-            transcriber=_env("ANDAAZ_TRANSCRIBER", "none"),
+            transcriber=_env("ANDAAZ_TRANSCRIBER", "auto"),
             extractor=_env("ANDAAZ_EXTRACTOR", "offline"),
             scheduler=_env("ANDAAZ_SCHEDULER", "thread"),
             aws_region=_env("AWS_REGION", _env("AWS_DEFAULT_REGION", "ap-south-1")),
             table_name=_env("ANDAAZ_TABLE"),
+            authors_table=_env("ANDAAZ_AUTHORS_TABLE"),
+            comments_table=_env("ANDAAZ_COMMENTS_TABLE"),
             bucket_name=_env("ANDAAZ_BUCKET"),
             structurer_function=_env("ANDAAZ_STRUCTURER_FUNCTION"),
             bedrock_model_id=_env("ANDAAZ_BEDROCK_MODEL_ID", "in.anthropic.claude-sonnet-5"),
+            whisper_model=_env("ANDAAZ_WHISPER_MODEL", "small"),
             bedrock_region=_env("ANDAAZ_BEDROCK_REGION"),
             transcribe_languages=tuple((_env("ANDAAZ_TRANSCRIBE_LANGUAGES", "en-IN,hi-IN") or "").split(",")),
             data_dir=Path(_env("ANDAAZ_DATA_DIR", ".data")),
@@ -61,14 +67,14 @@ class Settings:
 
     def validate(self) -> None:
         choices = {
-            "repository": ("sqlite", "dynamodb"), "storage": ("local", "s3"), "transcriber": ("none", "aws"),
+            "repository": ("sqlite", "dynamodb"), "storage": ("local", "s3"), "transcriber": ("auto", "whisper", "none", "aws"),
             "extractor": ("offline", "bedrock"), "scheduler": ("thread", "lambda", "inline"),
         }
         for attr, allowed in choices.items():
             if getattr(self, attr) not in allowed:
                 raise ValueError(f"ANDAAZ_{attr.upper()} must be one of {allowed}, got {getattr(self, attr)!r}")
-        if self.repository == "dynamodb" and not self.table_name:
-            raise ValueError("ANDAAZ_TABLE is required when ANDAAZ_REPOSITORY=dynamodb")
+        if self.repository == "dynamodb" and not (self.table_name and self.authors_table and self.comments_table):
+            raise ValueError("ANDAAZ_TABLE, ANDAAZ_AUTHORS_TABLE and ANDAAZ_COMMENTS_TABLE are required when ANDAAZ_REPOSITORY=dynamodb")
         if self.storage == "s3" and not self.bucket_name:
             raise ValueError("ANDAAZ_BUCKET is required when ANDAAZ_STORAGE=s3")
         if self.transcriber == "aws" and self.storage != "s3":

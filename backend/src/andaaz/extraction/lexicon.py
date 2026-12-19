@@ -72,6 +72,8 @@ INGREDIENTS: dict[str, tuple[str, ...]] = {
 COUNTABLE = {"Onion", "Tomato", "Green chilli", "Potato", "Egg", "Bay leaf", "Cardamom", "Cloves", "Lemon", "Cauliflower"}
 
 NUMBER_WORDS: dict[str, float] = {
+    # multi-word amounts first in meaning; the regex tries longer alternatives first
+    "half a": 0.5, "half an": 0.5, "a half": 0.5, "one and a half": 1.5, "a quarter": 0.25, "quarter of a": 0.25,
     "half": 0.5, "quarter": 0.25, "one": 1, "two": 2, "three": 3, "four": 4, "five": 5, "six": 6,
     "seven": 7, "eight": 8, "ten": 10, "a": 1, "an": 1,
     "aadha": 0.5, "adha": 0.5, "aadhi": 0.5, "adhi": 0.5, "pauna": 0.75, "sawa": 1.25, "dedh": 1.5, "derh": 1.5,

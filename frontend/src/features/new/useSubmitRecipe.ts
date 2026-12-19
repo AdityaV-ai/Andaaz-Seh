@@ -25,7 +25,7 @@ export function useSubmitRecipe() {
         const { recipe } = await api.createText(text, cookName.trim() || undefined);
         book.add(recipe.recipe_id);
         onCreated?.();
-        navigate(`/r/${recipe.recipe_id}`);
+        navigate(`/r/${recipe.recipe_id}`, { state: { justCreated: true } });
       } catch (err) {
         fail(err);
       }
@@ -43,7 +43,7 @@ export function useSubmitRecipe() {
         setState({ phase: "uploading", progress: 0 });
         await uploadBlob(upload, blob, (progress) => setState({ phase: "uploading", progress }));
         await api.uploaded(recipe.recipe_id);
-        navigate(`/r/${recipe.recipe_id}`);
+        navigate(`/r/${recipe.recipe_id}`, { state: { justCreated: true } });
       } catch (err) {
         fail(err);
       }

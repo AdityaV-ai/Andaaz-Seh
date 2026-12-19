@@ -19,6 +19,7 @@ from andaaz.ports import (
     Extractor,
     JobState,
     RecipeRepository,
+    RecordNotFound,
     Scheduler,
     Transcriber,
     TranscriptionUnavailable,
@@ -108,7 +109,7 @@ class RecipeService:
 
     # ---------- creation ----------
 
-    def create_audio(self, content_type: str, size_bytes: int) -> tuple[RecipeRecord, UploadTarget]:
+    def create_audio(self, content_type: str, size_bytes: int, owner_id: str | None = None) -> tuple[RecipeRecord, UploadTarget]:
         if self.transcriber.name == "none":
             raise InvalidRequest(
                 "VOICE_UNAVAILABLE",
@@ -121,21 +122,21 @@ class RecipeService:
         if size_bytes > audio_formats.MAX_UPLOAD_BYTES:
             raise InvalidRequest("AUDIO_TOO_LARGE", "Recordings can be up to 25 MB (about 5 minutes).")
 
-        record = new_record(Source.AUDIO, Status.UPLOADING, audio_content_type=audio_formats.base_type(content_type))
+        record = new_record(Source.AUDIO, Status.UPLOADING, audio_content_type=audio_formats.base_type(content_type), owner_id=owner_id)
         record = record.model_copy(update={"audio_key": audio_key_for(record.recipe_id, content_type)})
         self.repo.create(record)
         target = self.storage.upload_target(record.audio_key, content_type, size_bytes)
         log.info("recipe created", extra={"recipe_id": record.recipe_id, "source": "audio", "bytes": size_bytes})
         return record, target
 
-    def create_text(self, text: str, cook_name: str | None = None) -> RecipeRecord:
+    def create_text(self, text: str, cook_name: str | None = None, owner_id: str | None = None) -> RecipeRecord:
         text = (text or "").strip()
         if len(text) < MIN_TEXT_CHARS:
             raise InvalidRequest("TEXT_TOO_SHORT", "Please write a little more; include the ingredients and the steps.")
         if len(text) > MAX_TEXT_CHARS:
             raise InvalidRequest("TEXT_TOO_LONG", "That's longer than one recipe. Please keep it under 20,000 characters.")
         record = new_record(
-            Source.TEXT, Status.STRUCTURING, transcript=text, cook_name=_clean(cook_name, 80), attempts=1
+            Source.TEXT, Status.STRUCTURING, transcript=text, cook_name=_clean(cook_name, 80), attempts=1, owner_id=owner_id,
         )
         self.repo.create(record)
         log.info("recipe created", extra={"recipe_id": record.recipe_id, "source": "text"})
@@ -184,6 +185,15 @@ class RecipeService:
         log.info("transcription started", extra={"recipe_id": rid})
         self.scheduler.watch_transcription(rid)
 
+    def record_partial_transcript(self, recipe_id: str, text: str) -> None:
+        """Save the words heard so far, so the UI can show them appearing live."""
+        try:
+            record = self.repo.get(recipe_id)
+        except RecordNotFound:
+            return
+        if record.status == Status.TRANSCRIBING:
+            self.repo.update(recipe_id, live_transcript=text[:20_000])
+
     def on_transcription_finished(self, recipe_id: str) -> bool:
         """Check the transcription job. Returns True when the job is over (success or failure)."""
         record = self.repo.get(recipe_id)
@@ -208,7 +218,8 @@ class RecipeService:
                        "We couldn't hear any words in the recording. Please check the microphone and try again.")
             return True
         if self.repo.transition(
-            recipe_id, Status.TRANSCRIBING, Status.STRUCTURING, transcript=transcript, languages=result.languages
+            recipe_id, Status.TRANSCRIBING, Status.STRUCTURING,
+            transcript=transcript, languages=result.languages, live_transcript=None,
         ):
             log.info("transcription done", extra={"recipe_id": recipe_id, "chars": len(transcript)})
             self.structure(recipe_id)

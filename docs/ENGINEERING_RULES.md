@@ -66,7 +66,8 @@ docs/  reports/
 - Voice recordings are personal data. Never log audio, full transcripts or full model responses. Logs carry `recipe_id`, stage, timings and error codes.
 - No secrets in git. Configuration (model ID, bucket and table names, allowed origin) comes from environment variables set in SAM parameters or the Amplify environment.
 - Gold-set recordings need the speaker's consent and are never committed.
-- From Phase 4: every read and write is checked against the owner **on the server**. Private means private through the API, not just hidden in the UI.
+- Ownership is enforced **on the server**: once a recipe has an owner, only that author can edit, retry, publish or unpublish it; comments are deleted by their author or the recipe owner. Hidden means hidden through the API, not just in the UI (e.g. a shared recipe's transcript is omitted for visitors unless the owner opted in).
+- Community identity is a display name plus a random token held by the device; only the token's SHA-256 is stored. It is not an account system: never treat it as proof of real-world identity, and replace it with Cognito before wider launch.
 
 ## 6. Frontend and design system
 

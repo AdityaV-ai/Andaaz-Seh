@@ -1,6 +1,7 @@
 import { NavLink, Outlet, Link, useLocation } from "react-router";
 import { useEffect } from "react";
 
+import { AmbientKitchen } from "./AmbientKitchen";
 import styles from "./AppShell.module.css";
 import { Icon } from "./Icon";
 
@@ -13,6 +14,7 @@ export function AppShell() {
 
   return (
     <>
+      <AmbientKitchen dim={cooking} />
       <a className={styles.skip} href="#main">Skip to content</a>
       {!cooking && (
         <header className={`${styles.header} no-print`}>
@@ -21,11 +23,15 @@ export function AppShell() {
             <span className={styles.deva} lang="hi">अंदाज़ से</span>
           </Link>
           <nav className={styles.nav} aria-label="Main">
-            <NavLink to="/book" className={({ isActive }) => `${styles.navLink} ${isActive ? styles.active : ""}`}>
+            <NavLink to="/community" aria-label="Community" className={({ isActive }) => `${styles.navLink} ${isActive ? styles.active : ""}`}>
+              <Icon name="people" size={18} />
+              <span>Community</span>
+            </NavLink>
+            <NavLink to="/book" aria-label="My recipe book" className={({ isActive }) => `${styles.navLink} ${isActive ? styles.active : ""}`}>
               <Icon name="book" size={18} />
               <span>My recipe book</span>
             </NavLink>
-            <NavLink to="/new" className={styles.cta}>
+            <NavLink to="/new" className={styles.cta} aria-label="New recipe">
               <Icon name="pen" size={16} />
               <span>New recipe</span>
             </NavLink>

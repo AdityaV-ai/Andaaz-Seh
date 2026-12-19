@@ -78,6 +78,21 @@ def test_update_fields_and_get_many(repo):
     assert ids == {a.recipe_id, b.recipe_id}
 
 
+def test_round_001_sqlite_database_is_migrated(tmp_path):
+    # Regression (round 002): an existing local DB had expires_at NOT NULL, so publishing (expires_at=None) crashed.
+    import sqlite3
+
+    path = tmp_path / "old.sqlite3"
+    old = new_record(Source.TEXT, Status.READY)
+    with sqlite3.connect(path) as conn:
+        conn.execute("CREATE TABLE recipes (recipe_id TEXT PRIMARY KEY, status TEXT NOT NULL, expires_at INTEGER NOT NULL, doc TEXT NOT NULL)")
+        conn.execute("INSERT INTO recipes VALUES (?, ?, ?, ?)", (old.recipe_id, "READY", old.expires_at, old.model_dump_json()))
+    repo = SqliteRecipeRepository(path)
+    assert repo.get(old.recipe_id).recipe_id == old.recipe_id, "existing rows survive"
+    assert repo.update(old.recipe_id, expires_at=None).expires_at is None
+    SqliteRecipeRepository(path)  # opening again is a no-op
+
+
 def test_update_cannot_change_status(repo):
     rec = new_record(Source.TEXT, Status.STRUCTURING)
     repo.create(rec)

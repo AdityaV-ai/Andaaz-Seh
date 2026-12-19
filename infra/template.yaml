@@ -46,6 +46,8 @@ Globals:
         ANDAAZ_EXTRACTOR: bedrock
         ANDAAZ_SCHEDULER: lambda
         ANDAAZ_TABLE: !Ref RecipesTable
+        ANDAAZ_AUTHORS_TABLE: !Ref AuthorsTable
+        ANDAAZ_COMMENTS_TABLE: !Ref CommentsTable
         ANDAAZ_BUCKET: !Sub "${AWS::StackName}-audio-${AWS::AccountId}"
         ANDAAZ_BEDROCK_MODEL_ID: !Ref BedrockModelId
         ANDAAZ_TRANSCRIBE_LANGUAGES: !Ref TranscribeLanguages
@@ -99,9 +101,39 @@ Resources:
     Type: AWS::DynamoDB::Table
     Properties:
       BillingMode: PAY_PER_REQUEST
-      AttributeDefinitions: [{AttributeName: recipe_id, AttributeType: S}]
+      AttributeDefinitions:
+        - {AttributeName: recipe_id, AttributeType: S}
+        - {AttributeName: feed, AttributeType: S}
+        - {AttributeName: published_at, AttributeType: S}
       KeySchema: [{AttributeName: recipe_id, KeyType: HASH}]
+      GlobalSecondaryIndexes:
+        # Sparse: only published recipes carry `feed`, so this index is the community feed.
+        - IndexName: public-feed
+          KeySchema:
+            - {AttributeName: feed, KeyType: HASH}
+            - {AttributeName: published_at, KeyType: RANGE}
+          Projection: {ProjectionType: ALL}
       TimeToLiveSpecification: {AttributeName: expires_at, Enabled: true}
+      SSESpecification: {SSEEnabled: true}
+
+  AuthorsTable:
+    Type: AWS::DynamoDB::Table
+    Properties:
+      BillingMode: PAY_PER_REQUEST
+      AttributeDefinitions: [{AttributeName: token_hash, AttributeType: S}]
+      KeySchema: [{AttributeName: token_hash, KeyType: HASH}]
+      SSESpecification: {SSEEnabled: true}
+
+  CommentsTable:
+    Type: AWS::DynamoDB::Table
+    Properties:
+      BillingMode: PAY_PER_REQUEST
+      AttributeDefinitions:
+        - {AttributeName: recipe_id, AttributeType: S}
+        - {AttributeName: comment_id, AttributeType: S}
+      KeySchema:
+        - {AttributeName: recipe_id, KeyType: HASH}
+        - {AttributeName: comment_id, KeyType: RANGE}
       SSESpecification: {SSEEnabled: true}
 
   # ---------- API ----------
@@ -126,6 +158,8 @@ Resources:
             Method: ANY
       Policies:
         - DynamoDBCrudPolicy: {TableName: !Ref RecipesTable}
+        - DynamoDBCrudPolicy: {TableName: !Ref AuthorsTable}
+        - DynamoDBCrudPolicy: {TableName: !Ref CommentsTable}
         - LambdaInvokePolicy: {FunctionName: !Sub "${AWS::StackName}-structure"}
         - Statement:
             - Effect: Allow

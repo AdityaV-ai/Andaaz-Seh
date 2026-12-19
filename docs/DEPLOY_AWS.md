@@ -115,14 +115,14 @@ ANDAAZ_BUCKET=<BucketName output>
 ANDAAZ_BEDROCK_MODEL_ID=<model-id>
 ```
 
-Keep `ANDAAZ_REPOSITORY=sqlite` and `ANDAAZ_SCHEDULER=thread` (the local server polls Transcribe itself). The bucket's CORS must include `http://localhost:5173` (it does by default).
+Keep `ANDAAZ_REPOSITORY=sqlite` and `ANDAAZ_SCHEDULER=thread` (the local server polls Transcribe itself). Whisper (local voice) is not deployed to Lambda; the stack always uses Amazon Transcribe, and Whisper remains the local/offline fallback. The bucket's CORS must include `http://localhost:5173` (it does by default).
 
 ## What the stack creates
 
 | Resource | Notes |
 |---|---|
 | S3 bucket `<stack>-audio-<account>` | Private, SSE-S3, TLS only. `audio/` deleted after 1 day, `transcripts/` after 7 |
-| DynamoDB table | On-demand, TTL on `expires_at` (drafts expire after 7 days) |
+| DynamoDB tables | Recipes (on-demand, TTL on `expires_at`: drafts expire after 7 days, shared recipes are kept; sparse `public-feed` GSI for the community), Authors (keyed by token hash), Comments (recipe + comment id) |
 | HTTP API + `-api` Lambda | FastAPI via Mangum, routes under `/api/*`, throttled 20 rps / burst 50 |
 | `-upload` Lambda | S3 `audio/` ObjectCreated → starts Transcribe (hi-IN + en-IN identification) |
 | `-structure` Lambda | EventBridge "Transcribe Job State Change" → Strands + Bedrock → READY / FAILED |

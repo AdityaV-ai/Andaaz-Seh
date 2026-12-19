@@ -12,6 +12,11 @@ dependencies = [
     "strands-agents==1.70.0",
 ]
 
+[project.optional-dependencies]
+# Offline speech-to-text for local development (and a fallback to Amazon Transcribe).
+# PyAV is pinned below 17: faster-whisper 1.2.1 passes an argument PyAV 17+ removed.
+local-voice = ["faster-whisper==1.2.1", "av==16.1.0"]
+
 [dependency-groups]
 dev = [
     "uvicorn==0.58.0",

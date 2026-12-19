@@ -15,7 +15,13 @@ os.environ.setdefault("AWS_SECRET_ACCESS_KEY", "testing")
 
 from andaaz.adapters.local_storage import LocalBlobStorage  # noqa: E402
 from andaaz.adapters.schedulers import InlineScheduler  # noqa: E402
-from andaaz.adapters.sqlite_repository import SqliteRecipeRepository  # noqa: E402
+from andaaz.adapters.sqlite_repository import (  # noqa: E402
+    SqliteAuthorRepository,
+    SqliteCommentRepository,
+    SqliteDatabase,
+    SqliteRecipeRepository,
+)
+from andaaz.community import CommunityService  # noqa: E402
 from andaaz.container import Container  # noqa: E402
 from andaaz.extraction.offline_extractor import OfflineExtractor  # noqa: E402
 from andaaz.ports import JobState, TranscriptionResult  # noqa: E402
@@ -73,6 +79,11 @@ class ManualScheduler(InlineScheduler):
         self.watch_calls.append(recipe_id)
 
 
+def make_community(tmp_path: Path, service: RecipeService) -> CommunityService:
+    db = SqliteDatabase(tmp_path / "db.sqlite3")
+    return CommunityService(service.repo, SqliteAuthorRepository(db), SqliteCommentRepository(db))
+
+
 def make_service(tmp_path: Path, transcriber=None, extractor=None, scheduler=None) -> RecipeService:
     repo = SqliteRecipeRepository(tmp_path / "db.sqlite3")
     storage = LocalBlobStorage(tmp_path / "blobs", "http://testserver", b"secret")
@@ -92,6 +103,7 @@ def container_factory(tmp_path):
     def build(**kwargs) -> Container:
         settings = Settings(data_dir=tmp_path, public_base_url="http://testserver", scheduler="inline",
                             allowed_origins=("http://localhost:5173",))
-        return Container(settings=settings, service=make_service(tmp_path, **kwargs))
+        service = make_service(tmp_path, **kwargs)
+        return Container(settings=settings, service=service, community=make_community(tmp_path, service))
 
     return build

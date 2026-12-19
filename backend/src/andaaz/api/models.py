@@ -6,7 +6,9 @@ from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field
 
-from andaaz.records import ErrorInfo, RecipeRecord, Source
+from andaaz.community import can_edit, is_owner
+from andaaz.community_models import Author
+from andaaz.records import ErrorInfo, RecipeRecord, Source, Visibility
 from andaaz.schema import Confirmation, Recipe
 from andaaz.service import Capabilities
 from andaaz.status import Status
@@ -57,7 +59,7 @@ class RecipeView(BaseModel):
     source: Source
     created_at: str
     updated_at: str
-    expires_at: int
+    expires_at: int | None
     stage_times: dict[str, str]
     title: str | None
     cook_name: str | None
@@ -68,21 +70,106 @@ class RecipeView(BaseModel):
     pending_confirmations: int
     error: ErrorInfo | None
     can_retry: bool
+    # community
+    visibility: Visibility
+    published_at: str | None
+    author_name: str | None
+    share_transcript: bool
+    love_count: int
+    loved_by_me: bool
+    comment_count: int
+    is_owner: bool
+    can_edit: bool
 
     @classmethod
-    def of(cls, record: RecipeRecord, can_retry: bool) -> RecipeView:
+    def of(cls, record: RecipeRecord, can_retry: bool, viewer: Author | None = None) -> RecipeView:
         recipe = record.recipe
         pending = 0
         if recipe:
             pending = sum(1 for i in recipe.ingredients if i.needs_confirmation and i.id not in record.confirmations)
+        owner = is_owner(record, viewer)
+        # A shared recipe shows its transcript to others only if the sharer chose to.
+        transcript = record.transcript or record.live_transcript  # live words while transcribing, then the full text
+        if record.owner_id and not owner and not record.share_transcript:
+            transcript = None
         return cls(
             recipe_id=record.recipe_id, status=record.status, source=record.source,
             created_at=record.created_at, updated_at=record.updated_at, expires_at=record.expires_at,
             stage_times=record.timings, title=record.title or (recipe.dish_name if recipe else None),
             cook_name=record.cook_name, languages=record.languages or (recipe.languages if recipe else []),
-            transcript=record.transcript if record.status in (Status.READY, Status.FAILED) else None,
+            transcript=transcript,
             recipe=recipe, confirmations=record.confirmations, pending_confirmations=pending,
-            error=record.error, can_retry=can_retry,
+            error=record.error, can_retry=can_retry and can_edit(record, viewer),
+            visibility=record.visibility, published_at=record.published_at, author_name=record.author_name,
+            share_transcript=record.share_transcript, love_count=len(record.lovers),
+            loved_by_me=bool(viewer and viewer.author_id in record.lovers), comment_count=record.comment_count,
+            is_owner=owner, can_edit=can_edit(record, viewer),
+        )
+
+
+class AuthorView(BaseModel):
+    author_id: str
+    display_name: str
+
+
+class CreatedAuthor(BaseModel):
+    author: AuthorView
+    token: str = Field(description="Keep this secret on the device; send it as X-Andaaz-Author.")
+
+
+class NameBody(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    display_name: str = Field(max_length=200)
+
+
+class PublishBody(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    share_transcript: bool = False
+
+
+class CommentBody(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    text: str = Field(max_length=5000)
+
+
+class CommentView(BaseModel):
+    comment_id: str
+    author_name: str
+    text: str
+    created_at: str
+    mine: bool
+    can_delete: bool
+
+
+class LoveView(BaseModel):
+    love_count: int
+    loved_by_me: bool
+
+
+class CommunityCard(BaseModel):
+    recipe_id: str
+    title: str | None
+    cook_name: str | None
+    author_name: str | None
+    published_at: str | None
+    languages: list[str]
+    ingredient_count: int
+    step_count: int
+    highlights: list[str]
+    cue_types: list[str]
+    love_count: int
+    comment_count: int
+
+    @classmethod
+    def of(cls, r: RecipeRecord) -> CommunityCard:
+        recipe = r.recipe
+        return cls(
+            recipe_id=r.recipe_id, title=r.title or (recipe.dish_name if recipe else None), cook_name=r.cook_name,
+            author_name=r.author_name, published_at=r.published_at, languages=r.languages,
+            ingredient_count=len(recipe.ingredients) if recipe else 0, step_count=len(recipe.steps) if recipe else 0,
+            highlights=[i.name for i in recipe.ingredients[:5]] if recipe else [],
+            cue_types=sorted({s.cue.type.value for s in recipe.steps if s.cue}) if recipe else [],
+            love_count=len(r.lovers), comment_count=r.comment_count,
         )
 
 

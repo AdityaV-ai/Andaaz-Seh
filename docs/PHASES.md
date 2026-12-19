@@ -29,8 +29,9 @@ The API is **FastAPI**. Locally it runs on uvicorn; on AWS the same app runs in 
 | B | Bug-fixing and hardening pass on Phase A | Owner | Round 002 |
 | C | AWS go-live: preflight (the old "Phase 0 spike"), deploy, Amplify, smoke test | Teammate | Round 003 |
 | D | Evaluation on a gold set, README results, demo video, submit | Both | Round 004 |
-| E | Accounts, private/public, sharing | After the hackathon | Later |
-| F | Community: feed, comments, moderation | After the hackathon | Later |
+| A2 | Live typed transcription, local Whisper voice, ambient kitchen UI | Owner | Round 002 (done) |
+| E | Accounts (Cognito) replacing the lightweight device identity | After the hackathon | Later |
+| F | Community: feed, loves, comments, reports, owner-only edits (lightweight identity) | Owner | Round 002 (done) |
 | G | Polish: scaler, export, read-aloud, step photos | After the hackathon | Later |
 
 Hackathon deadline: midnight IST, Sun 20 Dec 2026. Feature freeze is ~14:00 IST Sunday.

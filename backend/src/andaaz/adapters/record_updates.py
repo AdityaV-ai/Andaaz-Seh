@@ -27,4 +27,4 @@ def with_transition(record: RecipeRecord, target: Status, **fields) -> RecipeRec
 
 
 def is_expired(record: RecipeRecord) -> bool:
-    return record.expires_at <= int(time.time())
+    return record.expires_at is not None and record.expires_at <= int(time.time())

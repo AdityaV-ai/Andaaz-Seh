@@ -1,0 +1,41 @@
+.caret {
+  display: inline-block;
+  width: 2px;
+  height: 1.05em;
+  margin-left: 1px;
+  vertical-align: -0.12em;
+  background: var(--kumkum-600);
+  border-radius: 1px;
+  animation: blink 0.9s steps(1) infinite;
+}
+
+@keyframes blink {
+  50% {
+    opacity: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .caret {
+    animation: none;
+  }
+}
+
+.skip {
+  position: fixed;
+  right: var(--space-5);
+  bottom: max(var(--space-5), env(safe-area-inset-bottom));
+  z-index: 30;
+  padding: var(--space-2) var(--space-4);
+  border-radius: var(--radius-pill);
+  border: 1px solid rgb(239 226 198 / 0.3);
+  background: rgb(33 22 15 / 0.85);
+  color: var(--table-text);
+  font-size: var(--text-sm);
+  font-weight: 600;
+  cursor: pointer;
+  backdrop-filter: blur(6px);
+}
+.skip:hover {
+  background: var(--table-700);
+}

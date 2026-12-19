@@ -11,6 +11,7 @@ import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import { RouterProvider } from "react-router";
 
+import { NameDialogProvider } from "./components/NameDialog";
 import { ToastProvider } from "./components/Toast";
 import { router } from "./router";
 
@@ -18,7 +19,9 @@ createRoot(document.getElementById("root")!).render(
   <StrictMode>
     <MotionConfig reducedMotion="user">
       <ToastProvider>
-        <RouterProvider router={router} />
+        <NameDialogProvider>
+          <RouterProvider router={router} />
+        </NameDialogProvider>
       </ToastProvider>
     </MotionConfig>
   </StrictMode>,

@@ -66,7 +66,16 @@ export interface RecipeView {
   source: "audio" | "text";
   created_at: string;
   updated_at: string;
-  expires_at: number;
+  expires_at: number | null;
+  visibility: "unlisted" | "public";
+  published_at: string | null;
+  author_name: string | null;
+  share_transcript: boolean;
+  love_count: number;
+  loved_by_me: boolean;
+  comment_count: number;
+  is_owner: boolean;
+  can_edit: boolean;
   stage_times: Partial<Record<Status, string>>;
   title: string | null;
   cook_name: string | null;
@@ -119,3 +128,42 @@ export interface UpdateRecipe {
 }
 
 export const TERMINAL: readonly Status[] = ["READY", "FAILED"];
+
+export interface AuthorView {
+  author_id: string;
+  display_name: string;
+}
+
+export interface CreatedAuthor {
+  author: AuthorView;
+  token: string;
+}
+
+export interface CommunityCard {
+  recipe_id: string;
+  title: string | null;
+  cook_name: string | null;
+  author_name: string | null;
+  published_at: string | null;
+  languages: string[];
+  ingredient_count: number;
+  step_count: number;
+  highlights: string[];
+  cue_types: CueType[];
+  love_count: number;
+  comment_count: number;
+}
+
+export interface CommentView {
+  comment_id: string;
+  author_name: string;
+  text: string;
+  created_at: string;
+  mine: boolean;
+  can_delete: boolean;
+}
+
+export interface LoveView {
+  love_count: number;
+  loved_by_me: boolean;
+}

@@ -7,8 +7,15 @@ from functools import lru_cache
 
 from andaaz.adapters.local_storage import LocalBlobStorage
 from andaaz.adapters.schedulers import InlineScheduler, LambdaScheduler, ThreadScheduler
-from andaaz.adapters.sqlite_repository import SqliteRecipeRepository
+from andaaz.adapters.sqlite_repository import (
+    SqliteAuthorRepository,
+    SqliteCommentRepository,
+    SqliteDatabase,
+    SqliteRecipeRepository,
+)
+from andaaz.community import CommunityService
 from andaaz.adapters.transcribers import AwsTranscriber, NoTranscriber
+from andaaz.adapters.whisper_transcriber import WhisperTranscriber, whisper_available
 from andaaz.extraction.offline_extractor import OfflineExtractor
 from andaaz.service import RecipeService
 from andaaz.settings import Settings
@@ -18,6 +25,7 @@ from andaaz.settings import Settings
 class Container:
     settings: Settings
     service: RecipeService
+    community: CommunityService
 
 
 def build_container(settings: Settings) -> Container:
@@ -33,11 +41,21 @@ def build_container(settings: Settings) -> Container:
         boto_session = boto3.session.Session(region_name=settings.aws_region)
 
     if settings.repository == "dynamodb":
-        from andaaz.adapters.dynamodb_repository import DynamoRecipeRepository
+        from andaaz.adapters.dynamodb_repository import (
+            DynamoAuthorRepository,
+            DynamoCommentRepository,
+            DynamoRecipeRepository,
+        )
 
-        repo = DynamoRecipeRepository(boto_session.resource("dynamodb").Table(settings.table_name))
+        ddb = boto_session.resource("dynamodb")
+        repo = DynamoRecipeRepository(ddb.Table(settings.table_name))
+        authors = DynamoAuthorRepository(ddb.Table(settings.authors_table))
+        comments = DynamoCommentRepository(ddb.Table(settings.comments_table))
     else:
-        repo = SqliteRecipeRepository(settings.data_dir / "andaaz.sqlite3")
+        db = SqliteDatabase(settings.data_dir / "andaaz.sqlite3")
+        repo = SqliteRecipeRepository(db)
+        authors = SqliteAuthorRepository(db)
+        comments = SqliteCommentRepository(db)
 
     if settings.storage == "s3":
         from botocore.config import Config
@@ -52,8 +70,13 @@ def build_container(settings: Settings) -> Container:
     else:
         storage = LocalBlobStorage(settings.data_dir / "blobs", settings.public_base_url, settings.local_upload_secret)
 
-    if settings.transcriber == "aws":
+    choice = settings.transcriber
+    if choice == "auto":
+        choice = "whisper" if whisper_available() else "none"
+    if choice == "aws":
         transcriber = AwsTranscriber(boto_session.client("transcribe"), storage, list(settings.transcribe_languages))
+    elif choice == "whisper":
+        transcriber = WhisperTranscriber(storage, model_size=settings.whisper_model)
     else:
         transcriber = NoTranscriber()
 
@@ -73,7 +96,9 @@ def build_container(settings: Settings) -> Container:
 
     service = RecipeService(repo, storage, transcriber, extractor, scheduler)
     scheduler.service = service
-    return Container(settings=settings, service=service)
+    if isinstance(transcriber, WhisperTranscriber):
+        transcriber.on_partial = service.record_partial_transcript
+    return Container(settings=settings, service=service, community=CommunityService(repo, authors, comments))
 
 
 @lru_cache(maxsize=1)
