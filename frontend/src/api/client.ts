@@ -74,8 +74,11 @@ export const api = {
       body: JSON.stringify({ source: "audio", content_type: contentType, size_bytes: sizeBytes, language }),
     }),
   lookupVideo: (url: string) => request<VideoInfo>("/api/videos/lookup", { method: "POST", body: JSON.stringify({ url }) }),
-  createVideo: (url: string) =>
-    request<CreatedView>("/api/recipes", { method: "POST", body: JSON.stringify({ source: "video", url }) }),
+  createVideo: (url: string, text?: string) =>
+    request<CreatedView>("/api/recipes", {
+      method: "POST",
+      body: JSON.stringify(text === undefined ? { source: "video", url } : { source: "video", url, text }),
+    }),
   uploaded: (id: string) => request<RecipeView>(`/api/recipes/${encodeURIComponent(id)}/uploaded`, { method: "POST" }),
   update: (id: string, patch: UpdateRecipe) =>
     request<RecipeView>(`/api/recipes/${encodeURIComponent(id)}`, { method: "PATCH", body: JSON.stringify(patch) }),

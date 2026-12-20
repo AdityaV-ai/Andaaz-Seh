@@ -144,7 +144,26 @@ Keep `ANDAAZ_REPOSITORY=sqlite` and `ANDAAZ_SCHEDULER=thread` (the local server 
 
 ## Cooking-video recipes on AWS
 
-No extra setup: `yt-dlp` is in `backend/src/requirements.txt`, so `sam build` bundles it. Links are checked by the API Lambda, and captions are read in the structurer Lambda (it has internet access by default; don't put it in a VPC without a NAT). One known risk: YouTube sometimes rate-limits or challenges requests from cloud IP ranges ("Sign in to confirm you're not a bot"). If links that work locally fail on AWS with `VIDEO_UNAVAILABLE`, that's the cause. Run it from the local server, or set `ANDAAZ_VIDEOS=none` to hide the feature.
+`yt-dlp` is in `backend/src/requirements.txt`, so `sam build` bundles it. Links are checked by the API Lambda, and captions are read in the structurer Lambda (it has internet access by default; don't put it in a VPC without a NAT).
+
+**YouTube blocks AWS.** YouTube answers most requests from cloud IP ranges with "Sign in to confirm you're not a bot", so yt-dlp can't read captions from Lambda even for ordinary videos (and never for age-restricted ones). The app handles this without any setup:
+
+- The link is still checked and the video shown (title, channel, thumbnail from YouTube's public oEmbed endpoint), with an honest "YouTube didn't let us read this video's captions" message.
+- The person can paste the recipe from under the video ("…more" → copy). It becomes a normal recipe that credits the channel and links the video.
+- A private, removed or members-only video gets its own clear message.
+
+To read videos automatically on AWS, add one or both (both are optional, no redeploy of code needed, only of parameters):
+
+| Parameter | What it gives | How to get it |
+|---|---|---|
+| `YoutubeApiKey` | Title + full description from the YouTube Data API, so every video whose description lists the ingredients works automatically (no captions). Free quota: 10,000 units/day, 1 per lookup. | Google Cloud console → APIs & Services → enable "YouTube Data API v3" → Credentials → Create API key (restrict it to that API). |
+| `YoutubeProxy` | Captions too, by sending yt-dlp through a proxy YouTube doesn't block (`http://user:pass@host:port`; a residential proxy, not another cloud server). | Any residential-proxy provider. Costs money; the traffic is small (a few hundred KB per video). |
+
+```powershell
+cd infra; sam deploy --parameter-overrides YoutubeApiKey=<key> YoutubeProxy=<proxy-url>
+```
+
+Pass your existing overrides (`AppOrigins`, `AlertEmail`, `BedrockModelId`…) in the same command, or the template defaults come back, and `AppOrigins` falling back to localhost breaks the hosted site. Check it worked: `POST /api/videos/lookup` with `{"url": "<a recipe video>"}` should return `"usable": true`. Set `ANDAAZ_VIDEOS=none` to hide the feature entirely.
 
 ## What the stack creates
 

@@ -33,6 +33,7 @@ class VideoInfo(BaseModel):
     has_ingredient_list: bool = Field(default=False, description="The description contains a written ingredient list.")
     usable: bool = True
     problem: str | None = Field(default=None, description="Why we can't make a recipe from it, if so.")
+    can_paste: bool = Field(default=True, description="The person may paste the recipe text from the video instead.")
 
 
 class VideoContent(BaseModel):
@@ -136,8 +137,16 @@ def pick_caption_track(subtitles: dict, automatic: dict, video_language: str | N
         lang = next((l for l, t in subtitles.items() if has_json3(t)), None)
         if lang:
             return lang, "creator"
+    # Auto-captions only in a language we support: YouTube's speech recognition "hears" Polish or Korean in
+    # music-only cooking videos, and those captions are noise that would become a wrong recipe.
+    from andaaz.languages import BY_CODE
+
+    # Plain "hi"/"en" auto tracks are YouTube's machine translation of the "-orig" track when one exists.
     base = (video_language or "").split("-")[0]
-    for lang in (f"{base}-orig", base, "hi-orig", "en-orig", "hi", "en"):
+    has_orig = any(k.endswith("-orig") for k in automatic)
+    candidates = ((f"{base}-orig",) + (() if has_orig else (base,))) if base in BY_CODE else ()
+    fallbacks = ("hi-orig", "en-orig") if has_orig else ("hi-orig", "en-orig", "hi", "en")
+    for lang in (*candidates, *fallbacks):
         if lang and has_json3(automatic.get(lang)):
             return lang, "auto"
     return None

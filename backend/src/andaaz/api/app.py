@@ -132,7 +132,7 @@ def create_app(container: Container) -> FastAPI:
     ) -> CreatedView:
         owner = me.author_id if me else None
         if isinstance(body, CreateVideoRecipe):
-            record = service.create_video(body.url, owner_id=owner)
+            record = service.create_video(body.url, owner_id=owner, text=body.text)
             return CreatedView(recipe=view(service.get(record.recipe_id), me))
         if isinstance(body, CreateAudioRecipe):
             record, target = service.create_audio(body.content_type, body.size_bytes, owner_id=owner, language=body.language)

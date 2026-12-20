@@ -52,10 +52,10 @@ export function useSubmitRecipe() {
   );
 
   const submitVideo = useCallback(
-    async (url: string) => {
+    async (url: string, text?: string) => {
       setState({ phase: "creating" });
       try {
-        const { recipe } = await api.createVideo(url);
+        const { recipe } = await api.createVideo(url, text);
         book.add(recipe.recipe_id);
         navigate(`/r/${recipe.recipe_id}`, { state: { justCreated: true } });
       } catch (err) {

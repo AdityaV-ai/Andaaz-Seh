@@ -226,3 +226,14 @@
     width: 100%;
   }
 }
+
+.pasteBox {
+  display: grid;
+  gap: var(--space-4);
+  margin-top: var(--space-4);
+  padding: var(--space-4) var(--space-5);
+  border-radius: var(--radius-md);
+  background: rgb(255 255 255 / 0.45);
+  border: 1px dashed rgb(36 23 14 / 0.22);
+}
+

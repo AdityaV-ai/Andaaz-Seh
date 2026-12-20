@@ -190,4 +190,6 @@ export interface VideoInfo {
   has_ingredient_list: boolean;
   usable: boolean;
   problem: string | null;
+  /** The person may paste the recipe text from the video when we can't read it. Older servers omit it. */
+  can_paste?: boolean;
 }

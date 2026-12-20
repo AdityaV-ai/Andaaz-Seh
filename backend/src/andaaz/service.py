@@ -137,8 +137,10 @@ class RecipeService:
         except VideoUnavailable as exc:
             raise InvalidRequest(exc.code, exc.message) from exc
 
-    def create_video(self, url: str, owner_id: str | None = None) -> RecipeRecord:
+    def create_video(self, url: str, owner_id: str | None = None, text: str | None = None) -> RecipeRecord:
         info = self.preview_video(url)
+        if text is not None:
+            return self._create_video_from_text(info, text, owner_id)
         if not info.usable:
             raise InvalidRequest("VIDEO_NOT_USABLE", info.problem or "We can't make a recipe from this video.")
         record = new_record(
@@ -148,6 +150,29 @@ class RecipeService:
         self.repo.create(record)
         log.info("recipe created", extra={"recipe_id": record.recipe_id, "source": "video", "video_id": info.video_id})
         self.scheduler.video_later(record.recipe_id)
+        return record
+
+    def _create_video_from_text(self, info: VideoInfo, text: str, owner_id: str | None) -> RecipeRecord:
+        """When we can't read the video ourselves, the person pastes its recipe (description or captions).
+
+        The recipe still credits and links the video; the pasted text is the transcript every line is checked against.
+        """
+        if not info.can_paste:
+            raise InvalidRequest("VIDEO_NOT_USABLE", info.problem or "We can't make a recipe from this video.")
+        text = (text or "").strip()
+        if len(text) < MIN_TEXT_CHARS:
+            raise InvalidRequest("TEXT_TOO_SHORT", "Please paste a little more; include the ingredients and the steps.")
+        if len(text) > MAX_TEXT_CHARS:
+            raise InvalidRequest("TEXT_TOO_LONG", "That's longer than one recipe. Please keep it under 20,000 characters.")
+        info = info.model_copy(update={"caption_language": None, "caption_kind": None, "usable": True, "problem": None})
+        record = new_record(
+            Source.VIDEO, Status.STRUCTURING, video=info, owner_id=owner_id, attempts=1,
+            title=short_title(info.title), cook_name=_clean(info.channel, 80),
+            transcript="Pasted from the video:\n" + text,
+        )
+        self.repo.create(record)
+        log.info("recipe created", extra={"recipe_id": record.recipe_id, "source": "video-pasted", "video_id": info.video_id})
+        self.scheduler.structure_later(record.recipe_id)
         return record
 
     def process_video(self, recipe_id: str) -> None:

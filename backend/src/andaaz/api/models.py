@@ -55,6 +55,7 @@ class CreateVideoRecipe(BaseModel):
     model_config = ConfigDict(extra="forbid")
     source: Literal["video"]
     url: str = Field(min_length=5, max_length=500)
+    text: str | None = Field(default=None, max_length=25_000, description="Recipe text pasted from the video, when we can't read it.")
 
 
 class VideoLookup(BaseModel):

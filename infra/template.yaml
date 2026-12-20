@@ -20,6 +20,16 @@ Parameters:
   TranscribeLanguages:
     Type: String
     Default: en-IN,hi-IN
+  YoutubeApiKey:
+    Type: String
+    NoEcho: true
+    Default: ""
+    Description: Optional YouTube Data API v3 key. Lets video links work from AWS when YouTube blocks yt-dlp (title + description; no captions).
+  YoutubeProxy:
+    Type: String
+    NoEcho: true
+    Default: ""
+    Description: Optional http(s)://user:pass@host:port proxy (residential) for reading YouTube captions from AWS.
   AlertEmail:
     Type: String
     Description: Email for the monthly budget alert and Lambda error alarms. Leave empty to skip both.
@@ -53,6 +63,8 @@ Globals:
         ANDAAZ_TRANSCRIBE_LANGUAGES: !Ref TranscribeLanguages
         ANDAAZ_STRUCTURER_FUNCTION: !Sub "${AWS::StackName}-structure"
         ANDAAZ_ALLOWED_ORIGINS: !Join [",", !Ref AppOrigins]
+        ANDAAZ_YOUTUBE_API_KEY: !Ref YoutubeApiKey
+        ANDAAZ_YOUTUBE_PROXY: !Ref YoutubeProxy
         ANDAAZ_LOG_LEVEL: INFO
 
 Resources:

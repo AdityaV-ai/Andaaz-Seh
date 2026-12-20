@@ -24,6 +24,8 @@ class Settings:
     extractor: str = "offline"          # offline | bedrock
     scheduler: str = "thread"           # thread | lambda | inline
     videos: str = "auto"                # auto (youtube if yt-dlp installed) | youtube | none
+    youtube_proxy: str | None = None    # http(s)://user:pass@host:port — gets past YouTube's bot check on AWS
+    youtube_api_key: str | None = None  # YouTube Data API v3 key — title + description when yt-dlp is blocked
     aws_region: str = "ap-south-1"
     table_name: str | None = None
     authors_table: str | None = None
@@ -50,6 +52,8 @@ class Settings:
             extractor=_env("ANDAAZ_EXTRACTOR", "offline"),
             scheduler=_env("ANDAAZ_SCHEDULER", "thread"),
             videos=_env("ANDAAZ_VIDEOS", "auto"),
+            youtube_proxy=_env("ANDAAZ_YOUTUBE_PROXY") or None,
+            youtube_api_key=_env("ANDAAZ_YOUTUBE_API_KEY") or None,
             aws_region=_env("AWS_REGION", _env("AWS_DEFAULT_REGION", "ap-south-1")),
             table_name=_env("ANDAAZ_TABLE"),
             authors_table=_env("ANDAAZ_AUTHORS_TABLE"),

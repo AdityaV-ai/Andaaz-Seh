@@ -61,6 +61,7 @@ export function VideoPanel() {
   }
 
   const info = lookup.phase === "found" ? lookup.info : null;
+  const pasting = Boolean(info && !info.usable && info.can_paste);
 
   return (
     <div className={styles.stack}>
@@ -124,18 +125,60 @@ export function VideoPanel() {
                 <Icon name="alert" size={18} /> {info.problem}
               </p>
             ) : null}
+            {pasting ? (
+              <PasteFromVideo info={info} busy={submit.busy} onSubmit={(text) => submit.submitVideo(info.url, text)} />
+            ) : null}
             <div className={`${styles.row} ${styles.spread}`} style={{ marginTop: "var(--space-4)" }}>
               <Button variant="ghost" onClick={() => (setUrl(""), input.current?.focus())} disabled={submit.busy}>
                 No, a different video
               </Button>
-              <Button variant="accent" iconRight="arrowRight" disabled={!info.usable} busy={submit.busy} onClick={() => submit.submitVideo(info.url)}>
-                Yes, write this recipe
-              </Button>
+              {!pasting ? (
+                <Button variant="accent" iconRight="arrowRight" disabled={!info.usable} busy={submit.busy} onClick={() => submit.submitVideo(info.url)}>
+                  Yes, write this recipe
+                </Button>
+              ) : null}
             </div>
             <SubmitProgress state={submit.state} />
           </motion.div>
         ) : null}
       </AnimatePresence>
+    </div>
+  );
+}
+
+const MIN_PASTE = 40;
+
+/** When we can't read the video ourselves: the cook copies the recipe from under the video and pastes it here. */
+function PasteFromVideo({ info, busy, onSubmit }: { info: VideoInfo; busy: boolean; onSubmit: (text: string) => void }) {
+  const [text, setText] = useState("");
+  const short = text.trim().length < MIN_PASTE;
+  return (
+    <div className={video.pasteBox}>
+      <p className={styles.hint}>
+        You can still make it: open the video, tap <strong>…more</strong> under it, copy the ingredients and method, and paste them
+        here. We'll write the recipe from that and credit {info.channel ?? "the channel"}.
+      </p>
+      <div className={styles.field}>
+        <label htmlFor="video-paste">Recipe from the video</label>
+        <textarea
+          id="video-paste"
+          className={styles.textarea}
+          style={{ minHeight: "calc(var(--line) * 6)" }}
+          value={text}
+          onChange={(e) => setText(e.target.value)}
+          placeholder={"Ingredients\n2 cups rice\n1 tsp jeera…"}
+          maxLength={20000}
+        />
+      </div>
+      <div className={styles.row}>
+        <a className={styles.linkish} href={info.url} target="_blank" rel="noopener noreferrer">
+          Open the video on YouTube
+        </a>
+        <span style={{ flex: 1 }} />
+        <Button variant="accent" iconRight="arrowRight" disabled={short} busy={busy} onClick={() => onSubmit(text.trim())}>
+          Write the recipe from this
+        </Button>
+      </div>
     </div>
   );
 }

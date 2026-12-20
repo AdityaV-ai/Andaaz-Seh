@@ -98,7 +98,10 @@ def build_container(settings: Settings) -> Container:
     videos_choice = settings.videos
     if videos_choice == "auto":
         videos_choice = "youtube" if youtube_available() else "none"
-    videos = YtDlpVideoSource() if videos_choice == "youtube" else None
+    videos = (
+        YtDlpVideoSource(proxy=settings.youtube_proxy, api_key=settings.youtube_api_key)
+        if videos_choice == "youtube" else None
+    )
 
     service = RecipeService(repo, storage, transcriber, extractor, scheduler, videos)
     scheduler.service = service
