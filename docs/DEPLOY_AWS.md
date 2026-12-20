@@ -89,6 +89,31 @@ cd infra
 sam deploy --parameter-overrides AppOrigins="https://main.d123.amplifyapp.com,http://localhost:5173" BedrockModelId=<model-id> AlertEmail=<email>
 ```
 
+## 3b. Updating a live deployment (after pulling new code)
+
+Amplify rebuilds the **frontend** on every push, but the **backend** (the SAM stack) only changes when you deploy it. If the site shows new screens but a new feature is missing or greyed out (for example no "Video link" tab, or no "Spoken in" language picker), the backend is still the old version. Check:
+
+```powershell
+curl.exe https://<api-id>.execute-api.ap-south-1.amazonaws.com/api/config
+```
+
+An up-to-date backend returns `"video": true` and a `"languages": [...]` list. If those keys are missing, redeploy:
+
+```powershell
+git pull
+cd infra
+sam build
+sam deploy   # reuses the settings saved by the first `sam deploy --guided` (samconfig.toml)
+```
+
+Run the `curl` again; then reload the site. No frontend change is needed.
+
+If opening a link like `/new` or `/r/<id>` directly shows **"Not Found"**, the rewrite rule from step 3.4 is missing. Add it in the Amplify console (Hosting → Rewrites and redirects), or from the CLI:
+
+```powershell
+aws amplify update-app --app-id <amplify-app-id> --region ap-south-1 --custom-rules '[{\"source\":\"</^[^.]+$|\\.(?!(css|gif|ico|jpg|js|png|txt|svg|woff|woff2|ttf|map|json|webp)$)([^.]+$)/>\",\"target\":\"/index.html\",\"status\":\"200\"}]'
+```
+
 ## 4. End-to-end check
 
 On a phone, open the Amplify URL → Record → speak a short recipe → **Write my recipe**. You should see *Recording received → Listening… → Writing it down…* and then the recipe. Confirm one amber amount, then reload: it stays confirmed.
