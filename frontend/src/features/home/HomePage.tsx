@@ -19,6 +19,7 @@ const STEPS = [
 export function HomePage() {
   const config = useConfig();
   const voice = config.status === "ready" ? config.config.voice : true;
+  const videoOn = config.status === "ready" && config.config.video;
   const ids = useBookIds();
   const shelf = useShelf(ids.slice(0, 8));
 
@@ -54,6 +55,11 @@ export function HomePage() {
               <LinkButton to="/new?mode=write" variant={voice ? "onTableGhost" : "onTable"} icon="pen">
                 Write it out instead
               </LinkButton>
+              {videoOn ? (
+                <LinkButton to="/new?mode=video" variant="onTableGhost" icon="play">
+                  From a cooking video
+                </LinkButton>
+              ) : null}
             </div>
           </div>
           {!voice ? (

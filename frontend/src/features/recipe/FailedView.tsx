@@ -30,7 +30,7 @@ export function FailedView({ recipe, onChange }: { recipe: RecipeView; onChange:
   function startOver() {
     // For typed recipes, put the text back in the editor so nothing has to be retyped.
     if (typed && recipe.transcript) saveDraft(recipe.transcript, recipe.cook_name ?? "");
-    navigate(`/new?mode=${typed ? "write" : "record"}`);
+    navigate(`/new?mode=${typed ? "write" : recipe.source === "video" ? "video" : "record"}`);
   }
 
   return (
@@ -54,7 +54,7 @@ export function FailedView({ recipe, onChange }: { recipe: RecipeView; onChange:
 
       {recipe.transcript ? (
         <details className={styles.transcript}>
-          <summary>{typed ? "What you wrote" : "What we heard"}</summary>
+          <summary>{typed ? "What you wrote" : recipe.source === "video" ? "What we read from the video" : "What we heard"}</summary>
           <p>{recipe.transcript}</p>
         </details>
       ) : null}

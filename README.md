@@ -56,6 +56,13 @@ With no AWS configured, the backend uses local adapters: SQLite, files on disk, 
 | Speech-to-text | Whisper via faster-whisper (if installed), else none | Amazon Transcribe (hi-IN + en-IN) |
 | Structuring | offline rules | Strands Agents + Claude on Bedrock |
 | Background work | thread pool | S3 events, EventBridge, async Lambda |
+| Cooking videos | yt-dlp (captions + description) | same, in the structurer Lambda |
+
+### Recipes from cooking videos
+
+Paste a YouTube link (watch, youtu.be, Shorts, mobile and share links all work) on **New recipe → Video link**. The app checks the link and shows the video (thumbnail, title, channel, length, which captions it will read, and whether the description has an ingredient list) so you can confirm it's the right one. It then reads the **captions** and the **description**, never the video itself, and writes the recipe with the same honesty rules as a recording: a written ingredient list is used exactly as written, and every line still points to the words it came from. The recipe credits the channel and links back to the video. When it's shared to the community, the video's captions are never republished.
+
+This uses [yt-dlp](https://github.com/yt-dlp/yt-dlp) (installed with the backend) to read public metadata and captions. Videos with no captions and no written recipe, live streams, and videos over an hour are refused with a reason.
 
 ### Community
 

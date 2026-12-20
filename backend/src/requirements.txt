@@ -6,3 +6,5 @@ pydantic==2.14.4
 python-ulid==4.2.0
 boto3==1.45.5
 strands-agents==1.70.0
+# Reading cooking-video captions/descriptions (YouTube links). Pure Python.
+yt-dlp==2026.12.12

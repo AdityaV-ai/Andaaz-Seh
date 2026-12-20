@@ -51,8 +51,22 @@ export function useSubmitRecipe() {
     [navigate],
   );
 
+  const submitVideo = useCallback(
+    async (url: string) => {
+      setState({ phase: "creating" });
+      try {
+        const { recipe } = await api.createVideo(url);
+        book.add(recipe.recipe_id);
+        navigate(`/r/${recipe.recipe_id}`, { state: { justCreated: true } });
+      } catch (err) {
+        fail(err);
+      }
+    },
+    [navigate],
+  );
+
   const reset = useCallback(() => setState({ phase: "idle" }), []);
   const busy = state.phase === "creating" || state.phase === "uploading";
 
-  return { state, busy, submitText, submitAudio, reset };
+  return { state, busy, submitText, submitAudio, submitVideo, reset };
 }

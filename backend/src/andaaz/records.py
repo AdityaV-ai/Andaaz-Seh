@@ -10,6 +10,7 @@ from ulid import ULID
 
 from andaaz.schema import Confirmation, Recipe
 from andaaz.status import Status
+from andaaz.video import VideoInfo
 
 DRAFT_TTL = timedelta(days=7)
 
@@ -17,6 +18,7 @@ DRAFT_TTL = timedelta(days=7)
 class Source(StrEnum):
     AUDIO = "audio"
     TEXT = "text"
+    VIDEO = "video"
 
 
 class Visibility(StrEnum):
@@ -42,6 +44,7 @@ class RecipeRecord(BaseModel):
     transcript: str | None = None
     live_transcript: str | None = Field(default=None, description="Words heard so far, while transcribing (where the transcriber streams).")
     languages: list[str] = Field(default_factory=list)
+    video: VideoInfo | None = Field(default=None, description="The cooking video this recipe was read from.")
     recipe: Recipe | None = None
     confirmations: dict[str, Confirmation] = Field(default_factory=dict)
     title: str | None = Field(default=None, description="User-edited dish name; overrides recipe.dish_name.")

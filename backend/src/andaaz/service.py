@@ -24,10 +24,12 @@ from andaaz.ports import (
     Transcriber,
     TranscriptionUnavailable,
     UploadTarget,
+    VideoSource,
 )
 from andaaz.records import ErrorInfo, RecipeRecord, Source, new_record, now_iso
 from andaaz.schema import Confirmation
 from andaaz.status import Status
+from andaaz.video import VideoInfo, VideoUnavailable, combined_text, parse_video_id, short_title
 
 log = logging.getLogger("andaaz.pipeline")
 
@@ -37,6 +39,7 @@ MAX_ATTEMPTS = 3
 # Failures caused by a service hiccup, where trying the same input again can succeed.
 RETRYABLE = frozenset({
     "TRANSCRIBE_START_FAILED", "TRANSCRIBE_FAILED", "EXTRACTION_FAILED", "TIMED_OUT", "VOICE_UNAVAILABLE",
+    "VIDEO_FETCH_FAILED", "VIDEO_UNAVAILABLE", "CAPTIONS_FAILED",
 })
 STALE_AFTER = {
     Status.UPLOADING: timedelta(minutes=30),
@@ -74,6 +77,7 @@ class Capabilities:
     accepted_audio_types: tuple[str, ...] = tuple(audio_formats.AUDIO_TYPES)
     min_text_chars: int = MIN_TEXT_CHARS
     max_text_chars: int = MAX_TEXT_CHARS
+    video: bool = False
 
 
 def audio_key_for(recipe_id: str, content_type: str) -> str:
@@ -95,17 +99,82 @@ class RecipeService:
         transcriber: Transcriber,
         extractor: Extractor,
         scheduler: Scheduler,
+        videos: VideoSource | None = None,
     ):
         self.repo = repo
         self.storage = storage
         self.transcriber = transcriber
         self.extractor = extractor
         self.scheduler = scheduler
+        self.videos = videos
 
     # ---------- capabilities ----------
 
     def capabilities(self) -> Capabilities:
-        return Capabilities(voice=self.transcriber.name != "none", extractor=self.extractor.name)
+        return Capabilities(
+            voice=self.transcriber.name != "none", extractor=self.extractor.name, video=self.videos is not None
+        )
+
+    # ---------- cooking videos ----------
+
+    def _video_id(self, url: str) -> str:
+        if self.videos is None:
+            raise InvalidRequest("VIDEO_UNAVAILABLE", "Reading cooking videos isn't switched on for this server.")
+        video_id = parse_video_id(url)
+        if not video_id:
+            raise InvalidRequest(
+                "BAD_VIDEO_LINK", "That doesn't look like a YouTube link. Paste the address of the video, e.g. youtube.com/watch?v=…"
+            )
+        return video_id
+
+    def preview_video(self, url: str) -> VideoInfo:
+        """Look the video up so the person can confirm it's the right one before we read it."""
+        video_id = self._video_id(url)
+        try:
+            return self.videos.lookup(video_id)
+        except VideoUnavailable as exc:
+            raise InvalidRequest(exc.code, exc.message) from exc
+
+    def create_video(self, url: str, owner_id: str | None = None) -> RecipeRecord:
+        info = self.preview_video(url)
+        if not info.usable:
+            raise InvalidRequest("VIDEO_NOT_USABLE", info.problem or "We can't make a recipe from this video.")
+        record = new_record(
+            Source.VIDEO, Status.TRANSCRIBING, video=info, owner_id=owner_id, attempts=1,
+            title=short_title(info.title), cook_name=_clean(info.channel, 80),
+        )
+        self.repo.create(record)
+        log.info("recipe created", extra={"recipe_id": record.recipe_id, "source": "video", "video_id": info.video_id})
+        self.scheduler.video_later(record.recipe_id)
+        return record
+
+    def process_video(self, recipe_id: str) -> None:
+        """Read the video's captions and description, then structure them like any transcript."""
+        record = self.repo.get(recipe_id)
+        if record.status != Status.TRANSCRIBING or record.video is None or self.videos is None:
+            return
+        try:
+            content = self.videos.read(record.video.video_id)
+        except VideoUnavailable as exc:
+            self._fail(recipe_id, Status.TRANSCRIBING, exc.code, exc.message)
+            return
+        except Exception:
+            log.exception("video read crashed", extra={"recipe_id": recipe_id})
+            self._fail(recipe_id, Status.TRANSCRIBING, "VIDEO_FETCH_FAILED",
+                       "We couldn't read the video just now. Please try again in a moment.")
+            return
+        text = combined_text(content)
+        if len(text.strip()) < MIN_TEXT_CHARS:
+            self._fail(recipe_id, Status.TRANSCRIBING, "NOTHING_TO_READ",
+                       "The video's captions and description don't say enough about the recipe.")
+            return
+        languages = [content.info.caption_language] if content.info.caption_language else []
+        if self.repo.transition(
+            recipe_id, Status.TRANSCRIBING, Status.STRUCTURING,
+            transcript=text[:MAX_TEXT_CHARS * 2], languages=languages, video=content.info,
+        ):
+            log.info("video read", extra={"recipe_id": recipe_id, "chars": len(text)})
+            self.structure(recipe_id)
 
     # ---------- creation ----------
 
@@ -320,6 +389,8 @@ class RecipeService:
             return False  # the same input would fail the same way
         if record.transcript:
             return True
+        if record.video:
+            return self.videos is not None
         return bool(record.audio_key) and self.transcriber.name != "none"
 
     def retry(self, recipe_id: str) -> RecipeRecord:
@@ -333,6 +404,11 @@ class RecipeService:
         if record.transcript:
             if self.repo.transition(recipe_id, Status.FAILED, Status.STRUCTURING, error=None, attempts=record.attempts + 1):
                 self.scheduler.structure_later(recipe_id)
+        elif record.video:
+            if self.videos is None:
+                raise InvalidRequest("VIDEO_UNAVAILABLE", "Reading cooking videos isn't switched on for this server.")
+            if self.repo.transition(recipe_id, Status.FAILED, Status.TRANSCRIBING, error=None, attempts=record.attempts + 1):
+                self.scheduler.video_later(recipe_id)
         elif record.audio_key and self.storage.exists(record.audio_key):
             if self.transcriber.name == "none":
                 raise InvalidRequest("VOICE_UNAVAILABLE", "Voice recipes aren't switched on for this server yet.")

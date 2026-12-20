@@ -45,12 +45,15 @@ def upload_handler(event: dict[str, Any], context: Any) -> None:
 
 def structure_handler(event: dict[str, Any], context: Any) -> None:
     service = _container.service
-    if event.get("action") == "structure":
+    if event.get("action") in ("structure", "video"):
         recipe_id = event.get("recipe_id", "")
         try:
-            service.structure(recipe_id)
+            if event["action"] == "video":
+                service.process_video(recipe_id)
+            else:
+                service.structure(recipe_id)
         except RecordNotFound:
-            log.warning("structure requested for unknown recipe", extra={"recipe_id": recipe_id})
+            log.warning("work requested for unknown recipe", extra={"recipe_id": recipe_id})
         return
 
     detail = event.get("detail", {})

@@ -12,6 +12,7 @@ import type {
   RecipeView,
   UpdateRecipe,
   UploadTarget,
+  VideoInfo,
 } from "./types";
 
 const BASE = (import.meta.env.VITE_API_BASE_URL ?? "").replace(/\/$/, "");
@@ -72,6 +73,9 @@ export const api = {
       method: "POST",
       body: JSON.stringify({ source: "audio", content_type: contentType, size_bytes: sizeBytes }),
     }),
+  lookupVideo: (url: string) => request<VideoInfo>("/api/videos/lookup", { method: "POST", body: JSON.stringify({ url }) }),
+  createVideo: (url: string) =>
+    request<CreatedView>("/api/recipes", { method: "POST", body: JSON.stringify({ source: "video", url }) }),
   uploaded: (id: string) => request<RecipeView>(`/api/recipes/${encodeURIComponent(id)}/uploaded`, { method: "POST" }),
   update: (id: string, patch: UpdateRecipe) =>
     request<RecipeView>(`/api/recipes/${encodeURIComponent(id)}`, { method: "PATCH", body: JSON.stringify(patch) }),

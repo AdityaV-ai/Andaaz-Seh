@@ -23,6 +23,7 @@ class Settings:
     transcriber: str = "auto"           # auto (whisper if installed, else none) | whisper | none | aws
     extractor: str = "offline"          # offline | bedrock
     scheduler: str = "thread"           # thread | lambda | inline
+    videos: str = "auto"                # auto (youtube if yt-dlp installed) | youtube | none
     aws_region: str = "ap-south-1"
     table_name: str | None = None
     authors_table: str | None = None
@@ -48,6 +49,7 @@ class Settings:
             transcriber=_env("ANDAAZ_TRANSCRIBER", "auto"),
             extractor=_env("ANDAAZ_EXTRACTOR", "offline"),
             scheduler=_env("ANDAAZ_SCHEDULER", "thread"),
+            videos=_env("ANDAAZ_VIDEOS", "auto"),
             aws_region=_env("AWS_REGION", _env("AWS_DEFAULT_REGION", "ap-south-1")),
             table_name=_env("ANDAAZ_TABLE"),
             authors_table=_env("ANDAAZ_AUTHORS_TABLE"),
@@ -69,6 +71,7 @@ class Settings:
         choices = {
             "repository": ("sqlite", "dynamodb"), "storage": ("local", "s3"), "transcriber": ("auto", "whisper", "none", "aws"),
             "extractor": ("offline", "bedrock"), "scheduler": ("thread", "lambda", "inline"),
+            "videos": ("auto", "youtube", "none"),
         }
         for attr, allowed in choices.items():
             if getattr(self, attr) not in allowed:

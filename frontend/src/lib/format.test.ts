@@ -57,6 +57,7 @@ describe("misc", () => {
   it("formats durations and languages", () => {
     expect(formatDuration(65.7)).toBe("1:05");
     expect(languageList(["hi-IN", "en-IN", "en-US"])).toBe("Hindi · English");
+    expect(languageList(["hi-orig", "en"])).toBe("Hindi · English");
   });
   it("guesses audio types from the extension when the browser doesn't say", () => {
     const accepted = ["audio/mp4", "audio/mpeg", "audio/wav"];

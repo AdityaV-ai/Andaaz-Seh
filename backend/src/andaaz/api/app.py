@@ -23,6 +23,7 @@ from andaaz.api.models import (
     CreatedAuthor,
     CreatedView,
     CreateTextRecipe,
+    CreateVideoRecipe,
     LoveView,
     NameBody,
     PublishBody,
@@ -30,7 +31,9 @@ from andaaz.api.models import (
     RecipeView,
     UpdateRecipe,
     UploadView,
+    VideoLookup,
 )
+from andaaz.video import VideoInfo
 from andaaz.community import Forbidden, NeedsIdentity, is_owner
 from andaaz.community_models import Author
 from andaaz.audio_formats import MAX_UPLOAD_BYTES, base_type
@@ -125,14 +128,22 @@ def create_app(container: Container) -> FastAPI:
 
     @app.post("/api/recipes", response_model=CreatedView, status_code=201)
     def create(
-        body: Annotated[CreateAudioRecipe | CreateTextRecipe, Field(discriminator="source")], me: Viewer
+        body: Annotated[CreateAudioRecipe | CreateTextRecipe | CreateVideoRecipe, Field(discriminator="source")], me: Viewer
     ) -> CreatedView:
         owner = me.author_id if me else None
+        if isinstance(body, CreateVideoRecipe):
+            record = service.create_video(body.url, owner_id=owner)
+            return CreatedView(recipe=view(service.get(record.recipe_id), me))
         if isinstance(body, CreateAudioRecipe):
             record, target = service.create_audio(body.content_type, body.size_bytes, owner_id=owner)
             return CreatedView(recipe=view(record, me), upload=UploadView(**target.__dict__))
         record = service.create_text(body.text, body.cook_name, owner_id=owner)
         return CreatedView(recipe=view(service.get(record.recipe_id), me))
+
+    @app.post("/api/videos/lookup", response_model=VideoInfo)
+    def lookup_video(body: VideoLookup) -> VideoInfo:
+        """Check a YouTube link and describe the video, so the person can confirm it before we read it."""
+        return service.preview_video(body.url)
 
     @app.get("/api/recipes", response_model=list[RecipeSummary])
     def book(ids: Annotated[str, Query(max_length=MAX_BOOK_IDS * 27)] = "") -> list[RecipeSummary]:

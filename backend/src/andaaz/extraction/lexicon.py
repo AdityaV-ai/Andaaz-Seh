@@ -90,7 +90,7 @@ UNITS: tuple[tuple[str, str, bool, str | None], ...] = (
     (r"cups?|कप", "cup", False, None),
     (r"katori(?:yan|yaan)?|कटोरी", "katori", True, "A katori is a small bowl, usually about 3/4 to 1 cup."),
     (r"glass(?:es)?|gilaas|गिलास", "glass", True, "A glass is usually about 200-250 ml."),
-    (r"grams?|gms?|g|ग्राम", "g", False, None),
+    (r"grams?|gms?|grm?s?|gr|g|ग्राम", "g", False, None),
     (r"kilo(?:grams?)?|kgs?|किलो", "kg", False, None),
     (r"ml|millilit(?:re|er)s?", "ml", False, None),
     (r"lit(?:re|er)s?|l", "l", False, None),
@@ -111,6 +111,27 @@ COOKING_VERBS = re.compile(
     r"bhigo(?:o|na|ke|kar)?|pees(?:o|na|ke|kar)?|rakh(?:o|na|ke|dein|do)?|nikaal(?:o|na|ke|lo)?|chakh(?:o|na|ke|kar)?|"
     r"band\s+kar|"
     r"डाल|गरम\s+कर|भून|काट|उबाल|पका|चला|मिला|ढक|परोस|धो|भिगो|पीस|रख|निकाल|चख|बंद\s+कर)",
+    re.IGNORECASE,
+)
+
+# Verbs that are common in chatty narration ("keep watching", "let's start") and only mean a cooking step
+# when the sentence is also about the food.
+WEAK_VERBS = re.compile(
+    r"keep|leave|let|wait|remove|transfer|taste|turn\s+off|switch\s+off|rakh(?:o|na|ke|dein|do)?|nikaal(?:o|na|ke|lo)?|band\s+kar|रख|निकाल",
+    re.IGNORECASE,
+)
+
+UTENSILS = re.compile(
+    r"(?<!\w)(?:pan|kadh?ai|kadhai|wok|pressure\s+cooker|cooker|tawa|tava|lid|flame|gas|oven|bowl|plate|ladle|"
+    r"spatula|pot|handi|degchi|कड़ाही|कढ़ाई|तवा|कुकर|ढक्कन|आंच)(?!\w)",
+    re.IGNORECASE,
+)
+
+# Narration that isn't an instruction: options, asides, questions, sign-offs.
+NARRATION = re.compile(
+    r"(?<!\w)(?:you\s+can(?:\s+also)?|if\s+you\s+(?:like|want)|subscribe|comment|like\s+this\s+video|"
+    r"see\s+you|bye|welcome|hello|hi\s+everyone|aap\s+chahe\s+to|agar\s+aap|equipment|cookware|sponsor\w*|"
+    r"link\s+in\s+the\s+description|by\s+the\s+way)(?!\w)|\?\s*$",
     re.IGNORECASE,
 )
 
@@ -135,9 +156,10 @@ CUE_PATTERNS: dict[str, re.Pattern[str]] = {
 
 CUE_LEAD = re.compile(r"(?<!\w)(?:until|till|jab\s+tak|tab\s+tak|jab|when|जब\s+तक|जब)(?!\w)", re.IGNORECASE)
 
+_DUR_NUM = (r"(?:\d+|one|two|three|four|five|six|seven|eight|ten|twelve|fifteen|twenty|thirty|ek|do|teen|char|chaar|"
+            r"paanch|chhe|saat|aath|das|dus|pandrah|bees|aadha|dedh|एक|दो|तीन|चार|पांच|दस)")
 DURATION = re.compile(
-    r"(?<!\w)(?:\d+(?:\s*(?:-|to|se)\s*\d+)?|one|two|three|four|five|ten|fifteen|twenty|ek|do|teen|char|chaar|paanch|das|"
-    r"dus|pandrah|bees|aadha|dedh|एक|दो|तीन|चार|पांच|दस)\s*"
+    rf"(?<!\w){_DUR_NUM}(?:\s*(?:-|to|or|se)\s*{_DUR_NUM})?\s*"
     r"(?:minutes?|mins?|minat|minute|seconds?|secs?|hours?|ghante?|whistles?|seeti(?:yan|yaan)?|मिनट|घंटे?|सीटी)(?!\w)",
     re.IGNORECASE,
 )

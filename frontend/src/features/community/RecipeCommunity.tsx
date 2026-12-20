@@ -109,10 +109,17 @@ export function SharePanel({ recipe, onChange }: { recipe: RecipeView; onChange:
                 <li><Icon name="check" size={16} /> The recording itself is never shared, and it's deleted a day after processing.</li>
                 <li><Icon name="check" size={16} /> Shared recipes are kept, and you can take it down any time.</li>
               </ul>
-              <label className={styles.check}>
-                <input type="checkbox" checked={withTranscript} onChange={(e) => setWithTranscript(e.target.checked)} />
-                Also show everything that was said (the full transcript)
-              </label>
+              {recipe.source === "video" ? (
+                <p className={styles.warn} style={{ color: "var(--ink-700)" }}>
+                  <Icon name="play" size={16} /> It will credit {recipe.video?.channel ?? "the creator"} and link to the original video.
+                  The video's captions aren't shared.
+                </p>
+              ) : (
+                <label className={styles.check}>
+                  <input type="checkbox" checked={withTranscript} onChange={(e) => setWithTranscript(e.target.checked)} />
+                  Also show everything that was said (the full transcript)
+                </label>
+              )}
               {recipe.pending_confirmations > 0 ? (
                 <p className={styles.warn}>
                   <Icon name="alert" size={16} /> {recipe.pending_confirmations} amount{recipe.pending_confirmations === 1 ? " is" : "s are"} still unconfirmed. They'll show as guesses.

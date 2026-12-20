@@ -22,6 +22,9 @@ class InlineScheduler:
     def structure_later(self, recipe_id: str) -> None:
         self.service.structure(recipe_id)
 
+    def video_later(self, recipe_id: str) -> None:
+        self.service.process_video(recipe_id)
+
     def watch_transcription(self, recipe_id: str) -> None:
         while not self.service.on_transcription_finished(recipe_id):
             time.sleep(0.01)
@@ -48,6 +51,9 @@ class ThreadScheduler:
 
     def structure_later(self, recipe_id: str) -> None:
         self._submit(lambda: self.service.structure(recipe_id), recipe_id)
+
+    def video_later(self, recipe_id: str) -> None:
+        self._submit(lambda: self.service.process_video(recipe_id), recipe_id)
 
     def watch_transcription(self, recipe_id: str) -> None:
         def poll() -> None:
@@ -77,6 +83,14 @@ class LambdaScheduler:
             FunctionName=self._function,
             InvocationType="Event",
             Payload=json.dumps({"action": "structure", "recipe_id": recipe_id}).encode(),
+        )
+
+    def video_later(self, recipe_id: str) -> None:
+        # Reading captions and structuring both run in the structurer Lambda (5-minute timeout).
+        self._lambda.invoke(
+            FunctionName=self._function,
+            InvocationType="Event",
+            Payload=json.dumps({"action": "video", "recipe_id": recipe_id}).encode(),
         )
 
     def watch_transcription(self, recipe_id: str) -> None:

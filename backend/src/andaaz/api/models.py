@@ -12,6 +12,7 @@ from andaaz.records import ErrorInfo, RecipeRecord, Source, Visibility
 from andaaz.schema import Confirmation, Recipe
 from andaaz.service import Capabilities
 from andaaz.status import Status
+from andaaz.video import VideoInfo
 
 
 class ConfigView(BaseModel):
@@ -22,13 +23,14 @@ class ConfigView(BaseModel):
     accepted_audio_types: list[str]
     min_text_chars: int
     max_text_chars: int
+    video: bool
 
     @classmethod
     def of(cls, caps: Capabilities) -> ConfigView:
         return cls(
             voice=caps.voice, extractor=caps.extractor, max_upload_bytes=caps.max_upload_bytes,
             max_audio_seconds=caps.max_audio_seconds, accepted_audio_types=list(caps.accepted_audio_types),
-            min_text_chars=caps.min_text_chars, max_text_chars=caps.max_text_chars,
+            min_text_chars=caps.min_text_chars, max_text_chars=caps.max_text_chars, video=caps.video,
         )
 
 
@@ -37,6 +39,17 @@ class CreateAudioRecipe(BaseModel):
     source: Literal["audio"]
     content_type: str = Field(min_length=3, max_length=100)
     size_bytes: int = Field(gt=0)
+
+
+class CreateVideoRecipe(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    source: Literal["video"]
+    url: str = Field(min_length=5, max_length=500)
+
+
+class VideoLookup(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    url: str = Field(min_length=5, max_length=500)
 
 
 class CreateTextRecipe(BaseModel):
@@ -65,6 +78,7 @@ class RecipeView(BaseModel):
     cook_name: str | None
     languages: list[str]
     transcript: str | None
+    video: VideoInfo | None
     recipe: Recipe | None
     confirmations: dict[str, Confirmation]
     pending_confirmations: int
@@ -97,7 +111,7 @@ class RecipeView(BaseModel):
             created_at=record.created_at, updated_at=record.updated_at, expires_at=record.expires_at,
             stage_times=record.timings, title=record.title or (recipe.dish_name if recipe else None),
             cook_name=record.cook_name, languages=record.languages or (recipe.languages if recipe else []),
-            transcript=transcript,
+            transcript=transcript, video=record.video,
             recipe=recipe, confirmations=record.confirmations, pending_confirmations=pending,
             error=record.error, can_retry=can_retry and can_edit(record, viewer),
             visibility=record.visibility, published_at=record.published_at, author_name=record.author_name,

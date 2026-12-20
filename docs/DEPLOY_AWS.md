@@ -117,6 +117,10 @@ ANDAAZ_BEDROCK_MODEL_ID=<model-id>
 
 Keep `ANDAAZ_REPOSITORY=sqlite` and `ANDAAZ_SCHEDULER=thread` (the local server polls Transcribe itself). Whisper (local voice) is not deployed to Lambda; the stack always uses Amazon Transcribe, and Whisper remains the local/offline fallback. The bucket's CORS must include `http://localhost:5173` (it does by default).
 
+## Cooking-video recipes on AWS
+
+No extra setup: `yt-dlp` is in `backend/src/requirements.txt`, so `sam build` bundles it. Links are checked by the API Lambda, and captions are read in the structurer Lambda (it has internet access by default; don't put it in a VPC without a NAT). One known risk: YouTube sometimes rate-limits or challenges requests from cloud IP ranges ("Sign in to confirm you're not a bot"). If links that work locally fail on AWS with `VIDEO_UNAVAILABLE`, that's the cause. Run it from the local server, or set `ANDAAZ_VIDEOS=none` to hide the feature.
+
 ## What the stack creates
 
 | Resource | Notes |

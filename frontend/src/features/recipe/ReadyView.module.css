@@ -56,6 +56,20 @@
   margin-top: var(--space-2);
 }
 
+.fromVideo {
+  margin-top: var(--space-4);
+  display: grid;
+  gap: var(--space-2);
+  max-width: 560px;
+}
+.fromVideoLabel {
+  font-size: var(--text-xs);
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--ink-500);
+}
+
 .meta {
   margin-top: var(--space-4);
   display: flex;

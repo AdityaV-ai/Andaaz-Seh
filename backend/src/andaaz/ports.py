@@ -7,6 +7,7 @@ from enum import StrEnum
 from typing import Protocol
 
 from andaaz.community_models import Author, Comment
+from andaaz.video import VideoContent, VideoInfo
 from andaaz.records import RecipeRecord
 from andaaz.schema import ExtractedRecipe
 from andaaz.status import Status
@@ -121,9 +122,23 @@ class Scheduler(Protocol):
 
     def structure_later(self, recipe_id: str) -> None: ...
 
+    def video_later(self, recipe_id: str) -> None:
+        """Read a cooking video's captions and structure them, outside the request."""
+        ...
+
     def watch_transcription(self, recipe_id: str) -> None:
         """Make sure transcription completion is noticed (polling locally; a no-op where EventBridge does it)."""
         ...
+
+
+class VideoSource(Protocol):
+    """Reads cooking videos (metadata, captions, description). Raises andaaz.video.VideoUnavailable."""
+
+    name: str
+
+    def lookup(self, video_id: str) -> VideoInfo: ...
+
+    def read(self, video_id: str) -> VideoContent: ...
 
 
 class ExtractionError(Exception):

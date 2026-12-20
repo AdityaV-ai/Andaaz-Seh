@@ -16,7 +16,7 @@ from ulid import ULID
 
 from andaaz.community_models import Author, Comment
 from andaaz.ports import AuthorRepository, CommentRepository, RecipeRepository
-from andaaz.records import RecipeRecord, Visibility, now_iso
+from andaaz.records import RecipeRecord, Source, Visibility, now_iso
 from andaaz.service import InvalidRequest
 from andaaz.status import Status
 
@@ -107,7 +107,8 @@ class CommunityService:
             visibility=Visibility.PUBLIC,
             published_at=record.published_at or now_iso(),
             author_name=author.display_name,
-            share_transcript=share_transcript,
+            # A video's captions are the creator's words, not ours to republish; the recipe credits and links the video.
+            share_transcript=share_transcript and record.source != Source.VIDEO,
             expires_at=None,  # shared recipes are kept
         )
 

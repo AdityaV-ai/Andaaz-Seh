@@ -30,6 +30,7 @@ The API is **FastAPI**. Locally it runs on uvicorn; on AWS the same app runs in 
 | C | AWS go-live: preflight (the old "Phase 0 spike"), deploy, Amplify, smoke test | Teammate | Round 003 |
 | D | Evaluation on a gold set, README results, demo video, submit | Both | Round 004 |
 | A2 | Live typed transcription, local Whisper voice, ambient kitchen UI | Owner | Round 002 (done) |
+| A3 | Recipes from cooking videos (YouTube link → verify → captions + description → recipe) | Owner | Round 003 (done) |
 | E | Accounts (Cognito) replacing the lightweight device identity | After the hackathon | Later |
 | F | Community: feed, loves, comments, reports, owner-only edits (lightweight identity) | Owner | Round 002 (done) |
 | G | Polish: scaler, export, read-aloud, step photos | After the hackathon | Later |

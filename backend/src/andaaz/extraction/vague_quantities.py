@@ -52,6 +52,12 @@ VAGUE_AMOUNTS: tuple[VagueAmount, ...] = (
         "'A little' was read as about 1/2 to 1 teaspoon for a spice; please adjust for this ingredient.",
     ),
     VagueAmount(
+        "dash",
+        _p(r"(?:a\s+)?dash(?:\s+of)?", r"(?:a\s+)?splash(?:\s+of)?", r"(?:a\s+)?drizzle(?:\s+of)?"),
+        None,
+        "A dash or splash is a small, unmeasured pour; add a little at a time.",
+    ),
+    VagueAmount(
         "some",
         _p(r"kuch", r"some", r"कुछ"),
         None,

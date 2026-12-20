@@ -16,6 +16,7 @@ from andaaz.adapters.sqlite_repository import (
 from andaaz.community import CommunityService
 from andaaz.adapters.transcribers import AwsTranscriber, NoTranscriber
 from andaaz.adapters.whisper_transcriber import WhisperTranscriber, whisper_available
+from andaaz.adapters.youtube_source import YtDlpVideoSource, youtube_available
 from andaaz.extraction.offline_extractor import OfflineExtractor
 from andaaz.service import RecipeService
 from andaaz.settings import Settings
@@ -94,7 +95,12 @@ def build_container(settings: Settings) -> Container:
     else:
         scheduler = ThreadScheduler()
 
-    service = RecipeService(repo, storage, transcriber, extractor, scheduler)
+    videos_choice = settings.videos
+    if videos_choice == "auto":
+        videos_choice = "youtube" if youtube_available() else "none"
+    videos = YtDlpVideoSource() if videos_choice == "youtube" else None
+
+    service = RecipeService(repo, storage, transcriber, extractor, scheduler, videos)
     scheduler.service = service
     if isinstance(transcriber, WhisperTranscriber):
         transcriber.on_partial = service.record_partial_transcript

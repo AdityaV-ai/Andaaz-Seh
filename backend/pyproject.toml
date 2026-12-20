@@ -10,6 +10,7 @@ dependencies = [
     "python-ulid==4.2.0",
     "boto3==1.45.5",
     "strands-agents==1.70.0",
+    "yt-dlp==2026.12.12",
 ]
 
 [project.optional-dependencies]

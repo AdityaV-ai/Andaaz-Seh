@@ -63,7 +63,7 @@ export interface ErrorInfo {
 export interface RecipeView {
   recipe_id: string;
   status: Status;
-  source: "audio" | "text";
+  source: "audio" | "text" | "video";
   created_at: string;
   updated_at: string;
   expires_at: number | null;
@@ -81,6 +81,7 @@ export interface RecipeView {
   cook_name: string | null;
   languages: string[];
   transcript: string | null;
+  video: VideoInfo | null;
   recipe: Recipe | null;
   confirmations: Record<string, Confirmation>;
   pending_confirmations: number;
@@ -118,6 +119,7 @@ export interface AppConfig {
   accepted_audio_types: string[];
   min_text_chars: number;
   max_text_chars: number;
+  video: boolean;
 }
 
 export interface UpdateRecipe {
@@ -166,4 +168,18 @@ export interface CommentView {
 export interface LoveView {
   love_count: number;
   loved_by_me: boolean;
+}
+
+export interface VideoInfo {
+  video_id: string;
+  url: string;
+  title: string;
+  channel: string | null;
+  duration_seconds: number | null;
+  thumbnail_url: string | null;
+  caption_language: string | null;
+  caption_kind: "creator" | "auto" | null;
+  has_ingredient_list: boolean;
+  usable: boolean;
+  problem: string | null;
 }

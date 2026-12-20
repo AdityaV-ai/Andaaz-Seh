@@ -9,13 +9,15 @@ import { useConfig } from "../../lib/useConfig";
 import styles from "./NewRecipePage.module.css";
 import { RecordPanel } from "./RecordPanel";
 import { UploadPanel } from "./UploadPanel";
+import { VideoPanel } from "./VideoPanel";
 import { WritePanel } from "./WritePanel";
 
-type Mode = "record" | "upload" | "write";
+type Mode = "record" | "upload" | "write" | "video";
 const TABS: { mode: Mode; label: string; icon: IconName }[] = [
   { mode: "record", label: "Record", icon: "mic" },
   { mode: "upload", label: "Upload", icon: "upload" },
   { mode: "write", label: "Write", icon: "pen" },
+  { mode: "video", label: "Video link", icon: "play" },
 ];
 
 export function NewRecipePage() {
@@ -23,18 +25,21 @@ export function NewRecipePage() {
   const config = useConfig();
   const requested = (params.get("mode") as Mode | null) ?? "record";
   const voice = config.status === "ready" ? config.config.voice : true;
-  const mode: Mode = !voice && requested !== "write" ? "write" : TABS.some((t) => t.mode === requested) ? requested : "record";
+  const videoOn = config.status === "ready" ? config.config.video : true;
+  const available = (m: Mode) => (m === "record" || m === "upload" ? voice : m === "video" ? videoOn : true);
+  const wanted: Mode = TABS.some((t) => t.mode === requested) ? requested : "record";
+  const mode: Mode = available(wanted) ? wanted : "write";
 
   return (
     <motion.div className={styles.page} variants={pageEnter} initial="hidden" animate="show">
       <header className={styles.head}>
         <h1>A new recipe</h1>
-        <p>Record it as it's cooked, upload a voice note, or write it the way it was told to you.</p>
+        <p>Record it as it's cooked, upload a voice note, write it the way it was told to you, or paste a cooking video.</p>
       </header>
 
       <div className={styles.tabs} role="tablist" aria-label="How to add the recipe">
         {TABS.map((t) => {
-          const disabled = !voice && t.mode !== "write";
+          const disabled = !available(t.mode);
           return (
             <button
               key={t.mode}
@@ -43,8 +48,8 @@ export function NewRecipePage() {
               aria-selected={mode === t.mode}
               aria-controls="new-recipe-panel"
               disabled={disabled}
-              aria-label={disabled ? `${t.label} (needs Amazon Transcribe on this server)` : t.label}
-              title={disabled ? "Voice needs Amazon Transcribe on this server" : undefined}
+              aria-label={disabled ? `${t.label} (not switched on for this server)` : t.label}
+              title={disabled ? (t.mode === "video" ? "Reading videos isn't switched on for this server" : "Voice needs a speech-to-text service on this server") : undefined}
               className={`${styles.tab} ${mode === t.mode ? styles.tabActive : ""}`}
               onClick={() => setParams({ mode: t.mode }, { replace: true })}
             >
@@ -72,6 +77,7 @@ export function NewRecipePage() {
 
 function Panel({ mode, config }: { mode: Mode; config: AppConfig }) {
   if (mode === "write") return <WritePanel config={config} />;
+  if (mode === "video") return <VideoPanel />;
   if (mode === "upload") return <UploadPanel config={config} />;
   return <RecordPanel config={config} />;
 }

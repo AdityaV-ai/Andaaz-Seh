@@ -11,6 +11,7 @@ import { Stamp } from "../../components/Stamp";
 import { useToast } from "../../components/Toast";
 import { RevealProvider } from "../../components/Typewriter";
 import { Comments, LoveButton, SharePanel } from "../community/RecipeCommunity";
+import { VideoCard } from "../new/VideoPanel";
 import { book, useBookIds } from "../../lib/book";
 import { extractorLabel, languageList } from "../../lib/format";
 import { copyText as copyToClipboard } from "../../lib/clipboard";
@@ -171,6 +172,13 @@ export function ReadyView({ recipe, onChange, reveal }: Props) {
           ) : null}
         </div>
 
+        {recipe.video ? (
+          <div className={`${styles.fromVideo} no-print`}>
+            <span className={styles.fromVideoLabel}>Read from the video</span>
+            <VideoCard info={recipe.video} compact />
+          </div>
+        ) : null}
+
         <div className={styles.meta}>
           {recipe.languages.length ? <span className={styles.tag}>{languageList(recipe.languages)}</span> : null}
           {r.servings_stated ? <span className={styles.tag}>Serves: {r.servings_stated}</span> : null}
@@ -290,7 +298,12 @@ export function ReadyView({ recipe, onChange, reveal }: Props) {
         <Paper as="section" className={`${styles.transcript} no-print`}>
           <details>
             <summary>
-              <Icon name="quote" size={18} /> {recipe.source === "audio" ? "Everything that was said" : "The original text"}
+              <Icon name="quote" size={18} />{" "}
+              {recipe.source === "audio"
+                ? "Everything that was said"
+                : recipe.source === "video"
+                  ? "The video's captions and description"
+                  : "The original text"}
             </summary>
             <p lang={recipe.languages[0]?.startsWith("hi") ? "hi" : undefined}>{recipe.transcript}</p>
           </details>

@@ -20,13 +20,17 @@ const AUDIO_STAGES: Stage[] = [
   { status: "TRANSCRIBING", done: "Listened to every word", doing: "Listening to every word…" },
   { status: "STRUCTURING", done: "Written down", doing: "Writing it down, line by line…" },
 ];
+const VIDEO_STAGES: Stage[] = [
+  { status: "TRANSCRIBING", done: "Read the captions and description", doing: "Reading the video's captions and description…" },
+  { status: "STRUCTURING", done: "Written down", doing: "Writing it down, line by line…" },
+];
 const TEXT_STAGES: Stage[] = [{ status: "STRUCTURING", done: "Written down", doing: "Reading it and writing it out properly…" }];
 
 const ORDER: Status[] = ["UPLOADING", "TRANSCRIBING", "STRUCTURING", "READY"];
 
 /** The recipe is being processed: an open book with a quill, and the real pipeline stages. */
 export function StatusView({ recipe, onTranscriptDone }: { recipe: RecipeView; onTranscriptDone?: () => void }) {
-  const stages = recipe.source === "audio" ? AUDIO_STAGES : TEXT_STAGES;
+  const stages = recipe.source === "audio" ? AUDIO_STAGES : recipe.source === "video" ? VIDEO_STAGES : TEXT_STAGES;
   const current = ORDER.indexOf(recipe.status);
   const elapsed = useElapsed(recipe.created_at);
 
@@ -35,7 +39,7 @@ export function StatusView({ recipe, onTranscriptDone }: { recipe: RecipeView; o
       <div className={styles.quill}>
         <QuillWriting size={150} />
       </div>
-      <h1 className={styles.title}>{recipe.status === "READY" ? "Here's what we heard" : "Writing your recipe"}</h1>
+      <h1 className={styles.title}>{recipe.status === "READY" ? (recipe.source === "video" ? "Here's what the video says" : "Here's what we heard") : "Writing your recipe"}</h1>
       <ol className={styles.stages}>
         {stages.map((stage) => {
           const index = ORDER.indexOf(stage.status);
@@ -65,7 +69,9 @@ export function StatusView({ recipe, onTranscriptDone }: { recipe: RecipeView; o
         {formatDuration(elapsed)} so far.{" "}
         {recipe.source === "audio"
           ? "Listening usually takes about as long as the recording itself. You can leave this page; the recipe will be in your book."
-          : "This takes a few seconds."}
+          : recipe.source === "video"
+            ? "Reading a video usually takes under a minute. You can leave this page; the recipe will be in your book."
+            : "This takes a few seconds."}
       </p>
     </Paper>
   );
@@ -74,7 +80,8 @@ export function StatusView({ recipe, onTranscriptDone }: { recipe: RecipeView; o
 /** The words being heard, typed out as they arrive; then a pen running over them while the recipe is written. */
 function LiveWords({ recipe, onDone }: { recipe: RecipeView; onDone?: () => void }) {
   const text = recipe.transcript ?? "";
-  const listening = recipe.status === "TRANSCRIBING" || recipe.status === "UPLOADING";
+  const listening = (recipe.status === "TRANSCRIBING" || recipe.status === "UPLOADING") && recipe.source === "audio";
+  const reading = recipe.status === "TRANSCRIBING" && recipe.source === "video";
   if (recipe.source === "text" && !text) return null;
   return (
     <section className={styles.live} aria-label={listening ? "What we're hearing" : "What was said"}>
@@ -83,6 +90,12 @@ function LiveWords({ recipe, onDone }: { recipe: RecipeView; onDone?: () => void
           <>
             <span className={styles.liveDot} aria-hidden /> What we're hearing
           </>
+        ) : reading ? (
+          <>
+            <span className={styles.liveDot} aria-hidden /> Reading the video
+          </>
+        ) : recipe.source === "video" ? (
+          "What the video says"
         ) : recipe.source === "audio" ? (
           "What was said"
         ) : (
@@ -93,7 +106,7 @@ function LiveWords({ recipe, onDone }: { recipe: RecipeView; onDone?: () => void
         <TypedText text={text} typing={listening} className={styles.liveText} onDone={onDone} />
       ) : (
         <p className={styles.livePlaceholder}>
-          Waiting for the first words<span className={styles.dots} aria-hidden />
+          {reading ? "Fetching the captions" : "Waiting for the first words"}<span className={styles.dots} aria-hidden />
         </p>
       )}
       {recipe.status === "STRUCTURING" || recipe.status === "READY" ? (

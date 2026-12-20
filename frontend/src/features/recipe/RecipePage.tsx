@@ -82,7 +82,7 @@ export function RecipePage() {
 
   const recipe = state.recipe;
   const holding =
-    recipe.status === "READY" && recipe.source === "audio" && watchedProcessing.current && !released && Boolean(recipe.transcript);
+    recipe.status === "READY" && recipe.source !== "text" && watchedProcessing.current && !released && Boolean(recipe.transcript);
   if (holding) {
     return (
       <AnimatePresence mode="wait">

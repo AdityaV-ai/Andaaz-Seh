@@ -71,9 +71,13 @@ class ManualScheduler(InlineScheduler):
         super().__init__()
         self.structure_calls: list[str] = []
         self.watch_calls: list[str] = []
+        self.video_calls: list[str] = []
 
     def structure_later(self, recipe_id: str) -> None:
         self.structure_calls.append(recipe_id)
+
+    def video_later(self, recipe_id: str) -> None:
+        self.video_calls.append(recipe_id)
 
     def watch_transcription(self, recipe_id: str) -> None:
         self.watch_calls.append(recipe_id)
