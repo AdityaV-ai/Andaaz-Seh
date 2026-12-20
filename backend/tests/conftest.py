@@ -51,11 +51,14 @@ class FakeTranscriber:
     started: list[str] = field(default_factory=list)
     discarded: list[str] = field(default_factory=list)
     fail_start: bool = False
+    languages: tuple[str, ...] = ("hi", "en", "bn", "ta", "te", "mr", "gu", "kn", "ml", "pa")
+    started_languages: list[str] = field(default_factory=list)
 
-    def start(self, recipe_id: str, audio_key: str, content_type: str) -> None:
+    def start(self, recipe_id: str, audio_key: str, content_type: str, language: str = "auto") -> None:
         if self.fail_start:
             raise RuntimeError("boom")
         self.started.append(recipe_id)
+        self.started_languages.append(language)
 
     def result(self, recipe_id: str) -> TranscriptionResult:
         return self.outcomes.get(recipe_id, self.default)

@@ -7,6 +7,7 @@ from typing import Any
 from botocore.exceptions import ClientError
 
 from andaaz.audio_formats import media_format
+from andaaz.languages import BY_CODE, LANGUAGES, normalize
 from andaaz.ports import JobState, TranscriptionResult, TranscriptionUnavailable
 from andaaz.transcript import TranscriptParseError, parse_transcribe_output
 
@@ -29,8 +30,9 @@ class NoTranscriber:
     """Used when no speech-to-text service is configured (e.g. local development without AWS)."""
 
     name = "none"
+    languages: tuple[str, ...] = ()
 
-    def start(self, recipe_id: str, audio_key: str, content_type: str) -> None:
+    def start(self, recipe_id: str, audio_key: str, content_type: str, language: str = "auto") -> None:
         raise TranscriptionUnavailable()
 
     def result(self, recipe_id: str) -> TranscriptionResult:
@@ -48,20 +50,29 @@ class AwsTranscriber:
         self._client = client
         self._storage = storage
         self._languages = language_options
+        self.languages = tuple(l.code for l in LANGUAGES if l.transcribe)
 
-    def start(self, recipe_id: str, audio_key: str, content_type: str) -> None:
+    def _language_params(self, language: str) -> dict[str, Any]:
+        """Auto: the configured options (default en-IN + hi-IN). A chosen language is paired with Indian English,
+        because home cooks mix English words into every Indian language."""
+        lang = BY_CODE.get(normalize(language))
+        if lang and lang.transcribe:
+            options = [lang.transcribe] if lang.code == "en" else [lang.transcribe, "en-IN"]
+        else:
+            options = list(self._languages)
+        if len(options) > 1:
+            return {"IdentifyMultipleLanguages": True, "LanguageOptions": options}
+        return {"LanguageCode": options[0]}
+
+    def start(self, recipe_id: str, audio_key: str, content_type: str, language: str = "auto") -> None:
         params: dict[str, Any] = {
             "TranscriptionJobName": job_name(recipe_id),
             "Media": {"MediaFileUri": self._storage.uri(audio_key)},
             "MediaFormat": media_format(content_type),
             "OutputBucketName": self._storage.bucket,
             "OutputKey": transcript_key(recipe_id),
+            **self._language_params(language),
         }
-        if len(self._languages) > 1:
-            params["IdentifyMultipleLanguages"] = True
-            params["LanguageOptions"] = self._languages
-        else:
-            params["LanguageCode"] = self._languages[0]
         try:
             self._client.start_transcription_job(**params)
         except ClientError as exc:

@@ -34,10 +34,10 @@ export function useSubmitRecipe() {
   );
 
   const submitAudio = useCallback(
-    async (blob: Blob, contentType: string) => {
+    async (blob: Blob, contentType: string, language = "auto") => {
       setState({ phase: "creating" });
       try {
-        const { recipe, upload } = await api.createAudio(contentType, blob.size);
+        const { recipe, upload } = await api.createAudio(contentType, blob.size, language);
         if (!upload) throw new ApiError(500, "NO_UPLOAD", "The server didn't give us a place to upload. Please try again.");
         book.add(recipe.recipe_id);
         setState({ phase: "uploading", progress: 0 });

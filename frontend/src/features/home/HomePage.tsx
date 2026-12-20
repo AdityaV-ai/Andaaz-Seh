@@ -11,7 +11,7 @@ import { RecipeShelf, useShelf } from "../book/RecipeShelf";
 import styles from "./HomePage.module.css";
 
 const STEPS = [
-  { icon: "mic" as const, title: "Let them talk", body: "Record your mother, nani or the cook next door as they make the dish, in Hindi, English or both." },
+  { icon: "mic" as const, title: "Let them talk", body: "Record your mother, nani or the cook next door as they make the dish, in Hindi, English, Tamil, Bengali or any mix." },
   { icon: "pen" as const, title: "We write it down", body: "Ingredients, steps, and the little signs: the crackle of jeera, onions turning golden, oil leaving the masala." },
   { icon: "check" as const, title: "You settle the andaaz", body: "“Thoda sa” becomes a range we mark in amber. Nothing is guessed silently; you confirm each one." },
 ];
@@ -27,12 +27,9 @@ export function HomePage() {
     <motion.div variants={pageEnter} initial="hidden" animate="show">
       <section className={styles.hero}>
         <div className={styles.copy}>
-          <p className={styles.eyebrow}>For recipes that were never written down</p>
-          <h1 className={styles.title}>
-            Recipes, the way <em>they</em> told them.
-          </h1>
+          <h1 className={styles.title}>Recipes, the way they told them.</h1>
           <p className={styles.lede}>
-            Record a family cook talking through a dish. Andaaz Se writes it out as a recipe you can follow,
+            Record a family cook talking through a dish, in their own language. Andaaz Se writes it out as a recipe you can follow,
             turns <span className={styles.hand}>“bas andaaz se”</span> into honest amounts, and shows you exactly which words each line came from.
           </p>
 
@@ -75,18 +72,22 @@ export function HomePage() {
         <div className={styles.illustration} aria-hidden>
           <Paper className={styles.saidCard} stain="b">
             <span className={styles.saidLabel}>What Dadi said</span>
-            <p className={styles.said}>“…phir thoda sa namak, chutki bhar haldi, aur jab jeera chatakne lage tab pyaaz daal do…”</p>
+            <p className={styles.said}>
+              “…phir <mark className={styles.hl} style={{ animationDelay: "0.8s" }}>thoda sa namak</mark>,{" "}
+              <mark className={styles.hl} style={{ animationDelay: "1.4s" }}>chutki bhar haldi</mark>, aur{" "}
+              <mark className={styles.hl} style={{ animationDelay: "2s" }}>jab jeera chatakne lage</mark> tab pyaaz daal do…”
+            </p>
           </Paper>
           <Paper className={styles.writtenCard} ruled margin stain="a">
             <span className={styles.writtenLabel}>What we write</span>
             <ul className={styles.writtenList}>
-              <li>
+              <li style={{ animationDelay: "1s" }}>
                 <span className={`${styles.chip} ${styles.assumed}`}>½–1 tsp ?</span> Salt (namak)
               </li>
-              <li>
+              <li style={{ animationDelay: "1.6s" }}>
                 <span className={`${styles.chip} ${styles.assumed}`}>⅛–¼ tsp ?</span> Turmeric (haldi)
               </li>
-              <li className={styles.cueLine}>
+              <li className={styles.cueLine} style={{ animationDelay: "2.2s" }}>
                 <Icon name="ear" size={18} /> Add onions when the cumin crackles
               </li>
             </ul>
@@ -96,15 +97,16 @@ export function HomePage() {
       </section>
 
       <section className={styles.steps} aria-labelledby="how">
-        <h2 id="how" className="visually-hidden">How it works</h2>
-        {STEPS.map((s, i) => (
-          <Paper key={s.title} className={styles.step} as="article">
-            <span className={styles.stepNum}>{i + 1}</span>
-            <Icon name={s.icon} size={26} className={styles.stepIcon} />
-            <h3 className={styles.stepTitle}>{s.title}</h3>
-            <p className={styles.stepBody}>{s.body}</p>
-          </Paper>
-        ))}
+        <h2 id="how" className={styles.stepsTitle}>How it works</h2>
+        <div className={styles.stepRow}>
+          {STEPS.map((s) => (
+            <article key={s.title} className={styles.step}>
+              <Icon name={s.icon} size={24} className={styles.stepIcon} />
+              <h3 className={styles.stepTitle}>{s.title}</h3>
+              <p className={styles.stepBody}>{s.body}</p>
+            </article>
+          ))}
+        </div>
       </section>
 
       {ids.length > 0 ? (

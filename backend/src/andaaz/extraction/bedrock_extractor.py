@@ -14,8 +14,10 @@ from andaaz.schema import UNITS, ExtractedRecipe
 log = logging.getLogger(__name__)
 
 SYSTEM_PROMPT = f"""You turn a transcript of someone talking through a recipe into a structured recipe.
-The speaker is usually a home cook in India speaking Hindi, English or a mix (Hinglish). Hindi may be in
-Devanagari or in Latin script.
+The speaker is usually a home cook in India speaking Hindi, English, or another Indian language (Bengali, Tamil,
+Telugu, Marathi, Gujarati, Kannada, Malayalam, Punjabi, Urdu…), often mixed with English, in its own script or in
+Latin script. The text may end with an "English translation (by Whisper):" section; use it to understand the
+recipe, and quote from whichever part (original or translation) the item came from, copied exactly.
 
 Rules, in order of importance:
 1. Use only what is in the transcript. Never add an ingredient, step, amount, time or temperature the speaker

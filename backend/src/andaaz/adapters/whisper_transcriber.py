@@ -17,12 +17,17 @@ from pathlib import Path
 from typing import Any
 
 from andaaz.audio_formats import extension
+from andaaz.languages import BY_CODE, BY_WHISPER, LANGUAGES, OFFLINE_READABLE, TRANSLATION_HEADER, normalize, tag
 from andaaz.ports import JobState, TranscriptionResult
 
 log = logging.getLogger("andaaz.whisper")
 
-# Whisper language code -> the BCP-47 tags the rest of the app uses.
-LANGUAGE_TAGS = {"hi": "hi-IN", "en": "en-IN", "ur": "hi-IN"}
+
+
+def _load_audio(path: str) -> Any:
+    from faster_whisper import decode_audio
+
+    return decode_audio(path, sampling_rate=16000)
 
 # Nudges Whisper toward kitchen vocabulary and toward keeping Hinglish as spoken.
 INITIAL_PROMPT = (
@@ -36,12 +41,14 @@ INITIAL_PROMPT = (
 class _Job:
     state: JobState = JobState.RUNNING
     text_parts: list[str] = field(default_factory=list)
+    translation_parts: list[str] | None = None
     languages: list[str] = field(default_factory=list)
     failure: str | None = None
 
 
 class WhisperTranscriber:
     name = "whisper-local"
+    languages: tuple[str, ...] = tuple(l.code for l in LANGUAGES if l.whisper)
 
     def __init__(
         self,
@@ -77,15 +84,40 @@ class WhisperTranscriber:
                     self._model = WhisperModel(self._model_size, device=self._device, compute_type=self._compute_type)
             return self._model
 
-    def start(self, recipe_id: str, audio_key: str, content_type: str) -> None:
+    def start(self, recipe_id: str, audio_key: str, content_type: str, language: str = "auto") -> None:
         with self._jobs_lock:
             existing = self._jobs.get(recipe_id)
             if existing and existing.state == JobState.RUNNING:
                 return  # duplicate start: idempotent
             self._jobs[recipe_id] = _Job()
-        self._pool.submit(self._run, recipe_id, audio_key, content_type)
+        self._pool.submit(self._run, recipe_id, audio_key, content_type, normalize(language))
 
-    def _run(self, recipe_id: str, audio_key: str, content_type: str) -> None:
+    def _partial(self, recipe_id: str, job: _Job) -> None:
+        if not self.on_partial:
+            return
+        text = " ".join(job.text_parts)
+        if job.translation_parts is not None:
+            text += "\n\n" + TRANSLATION_HEADER + "\n" + " ".join(job.translation_parts)
+        try:
+            self.on_partial(recipe_id, text)
+        except Exception:
+            log.exception("partial transcript update failed", extra={"recipe_id": recipe_id})
+
+    def _decode(self, model: Any, audio: Any, *, language: str | None, task: str, parts: list[str], recipe_id: str,
+                job: _Job) -> Any:
+        prompt = INITIAL_PROMPT if task == "transcribe" and language in ("hi", "en") else None
+        segments, info = model.transcribe(
+            audio, beam_size=5, vad_filter=True, language=language, task=task,
+            initial_prompt=prompt, condition_on_previous_text=False,
+        )
+        for segment in segments:  # a generator: decoding happens as we iterate
+            text = (segment.text or "").strip()
+            if text:
+                parts.append(text)
+                self._partial(recipe_id, job)
+        return info
+
+    def _run(self, recipe_id: str, audio_key: str, content_type: str, language: str) -> None:
         job = self._jobs[recipe_id]
         tmp: Path | None = None
         try:
@@ -94,24 +126,25 @@ class WhisperTranscriber:
                 f.write(data)
                 tmp = Path(f.name)
             model = self._get_model()
-            segments, info = model.transcribe(
-                str(tmp), beam_size=5, vad_filter=True, initial_prompt=INITIAL_PROMPT, condition_on_previous_text=False
-            )
-            tag = LANGUAGE_TAGS.get(getattr(info, "language", "") or "", None)
-            if tag:
-                job.languages = [tag]
-            for segment in segments:  # a generator: decoding happens as we iterate
-                text = (segment.text or "").strip()
-                if not text:
-                    continue
-                job.text_parts.append(text)
-                if self.on_partial:
-                    try:
-                        self.on_partial(recipe_id, " ".join(job.text_parts))
-                    except Exception:
-                        log.exception("partial transcript update failed", extra={"recipe_id": recipe_id})
+            audio = _load_audio(str(tmp)) if not self._model_factory else str(tmp)
+
+            # 1. Which language? The person's choice, else Whisper's guess (limited to Indian languages + English).
+            code = BY_CODE[language].whisper if language in BY_CODE else self._detect(model, audio)
+            lang = BY_WHISPER.get(code or "")
+            if lang:
+                job.languages = [tag(lang.code)] + (["en-IN"] if lang.code not in ("en",) else [])
+
+            # 2. The words, in the language's own script.
+            self._decode(model, audio, language=code, task="transcribe", parts=job.text_parts, recipe_id=recipe_id, job=job)
+
+            # 3. Languages the offline reader can't read get an English translation alongside (never instead).
+            if lang and lang.code not in OFFLINE_READABLE and job.text_parts:
+                job.translation_parts = []
+                self._decode(model, audio, language=code, task="translate", parts=job.translation_parts,
+                             recipe_id=recipe_id, job=job)
             job.state = JobState.COMPLETED
-            log.info("whisper done", extra={"recipe_id": recipe_id, "segments": len(job.text_parts)})
+            log.info("whisper done", extra={"recipe_id": recipe_id, "segments": len(job.text_parts),
+                                            "language": code, "translated": job.translation_parts is not None})
         except Exception as exc:
             log.exception("whisper failed", extra={"recipe_id": recipe_id})
             job.failure = type(exc).__name__
@@ -119,6 +152,21 @@ class WhisperTranscriber:
         finally:
             if tmp:
                 tmp.unlink(missing_ok=True)
+
+    def _detect(self, model: Any, audio: Any) -> str | None:
+        """Most likely language among the ones we support (Whisper alone sometimes picks a neighbour, e.g. Sindhi)."""
+        detect = getattr(model, "detect_language", None)
+        if detect is None or isinstance(audio, str):
+            return None  # let transcribe() detect
+        try:
+            _best, _prob, ranked = detect(audio=audio, language_detection_segments=2)
+        except Exception:
+            log.warning("language detection failed; letting Whisper decide")
+            return None
+        for code, _p in ranked:
+            if code in BY_WHISPER:
+                return code
+        return None
 
     def result(self, recipe_id: str) -> TranscriptionResult:
         job = self._jobs.get(recipe_id)
@@ -129,8 +177,10 @@ class WhisperTranscriber:
             return TranscriptionResult(state=JobState.RUNNING)
         if job.state == JobState.FAILED:
             return TranscriptionResult(state=JobState.FAILED, failure_reason=job.failure)
+        translation = " ".join(job.translation_parts) if job.translation_parts else None
         return TranscriptionResult(
-            state=JobState.COMPLETED, transcript=" ".join(job.text_parts), languages=job.languages or ["hi-IN"]
+            state=JobState.COMPLETED, transcript=" ".join(job.text_parts),
+            languages=job.languages or ["hi-IN"], translation=translation,
         )
 
     def discard(self, recipe_id: str) -> None:

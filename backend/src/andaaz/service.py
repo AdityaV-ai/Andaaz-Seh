@@ -10,7 +10,7 @@ import logging
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 
-from andaaz import audio_formats
+from andaaz import audio_formats, languages
 from andaaz.adapters.transcribers import transcript_key
 from andaaz.extraction.postprocess import finalize
 from andaaz.ports import (
@@ -78,6 +78,7 @@ class Capabilities:
     min_text_chars: int = MIN_TEXT_CHARS
     max_text_chars: int = MAX_TEXT_CHARS
     video: bool = False
+    languages: tuple[str, ...] = ()
 
 
 def audio_key_for(recipe_id: str, content_type: str) -> str:
@@ -112,7 +113,8 @@ class RecipeService:
 
     def capabilities(self) -> Capabilities:
         return Capabilities(
-            voice=self.transcriber.name != "none", extractor=self.extractor.name, video=self.videos is not None
+            voice=self.transcriber.name != "none", extractor=self.extractor.name, video=self.videos is not None,
+            languages=tuple(getattr(self.transcriber, "languages", ())),
         )
 
     # ---------- cooking videos ----------
@@ -178,7 +180,9 @@ class RecipeService:
 
     # ---------- creation ----------
 
-    def create_audio(self, content_type: str, size_bytes: int, owner_id: str | None = None) -> tuple[RecipeRecord, UploadTarget]:
+    def create_audio(
+        self, content_type: str, size_bytes: int, owner_id: str | None = None, language: str = "auto"
+    ) -> tuple[RecipeRecord, UploadTarget]:
         if self.transcriber.name == "none":
             raise InvalidRequest(
                 "VOICE_UNAVAILABLE",
@@ -191,7 +195,13 @@ class RecipeService:
         if size_bytes > audio_formats.MAX_UPLOAD_BYTES:
             raise InvalidRequest("AUDIO_TOO_LARGE", "Recordings can be up to 25 MB (about 5 minutes).")
 
-        record = new_record(Source.AUDIO, Status.UPLOADING, audio_content_type=audio_formats.base_type(content_type), owner_id=owner_id)
+        spoken = languages.normalize(language)
+        if spoken != languages.AUTO and spoken not in self.transcriber.languages:
+            raise InvalidRequest("LANGUAGE_UNSUPPORTED", "This server can't transcribe that language yet. Choose another, or Auto.")
+        record = new_record(
+            Source.AUDIO, Status.UPLOADING, audio_content_type=audio_formats.base_type(content_type),
+            owner_id=owner_id, spoken_language=spoken,
+        )
         record = record.model_copy(update={"audio_key": audio_key_for(record.recipe_id, content_type)})
         self.repo.create(record)
         target = self.storage.upload_target(record.audio_key, content_type, size_bytes)
@@ -243,7 +253,7 @@ class RecipeService:
         ):
             return  # another worker claimed it
         try:
-            self.transcriber.start(rid, record.audio_key, record.audio_content_type or "audio/webm")
+            self.transcriber.start(rid, record.audio_key, record.audio_content_type or "audio/webm", record.spoken_language)
         except TranscriptionUnavailable:
             self._fail(rid, Status.TRANSCRIBING, "VOICE_UNAVAILABLE", "Voice recipes aren't switched on for this server yet.")
             return
@@ -282,6 +292,9 @@ class RecipeService:
                        "We couldn't understand the audio. Try recording closer to the speaker, with less background noise.")
             return True
         transcript = (result.transcript or "").strip()
+        if transcript and result.translation:
+            # Kept side by side: the cook's own words stay the record; the translation helps the reader.
+            transcript = f"{transcript}\n\n{languages.TRANSLATION_HEADER}\n{result.translation.strip()}"
         if len(transcript) < 10:
             self._fail(recipe_id, Status.TRANSCRIBING, "NO_SPEECH",
                        "We couldn't hear any words in the recording. Please check the microphone and try again.")

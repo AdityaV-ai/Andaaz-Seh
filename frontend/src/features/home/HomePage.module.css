@@ -6,24 +6,11 @@
   padding: var(--space-7) 0 var(--space-8);
 }
 
-.eyebrow {
-  font-size: var(--text-xs);
-  font-weight: 600;
-  letter-spacing: 0.16em;
-  text-transform: uppercase;
-  color: var(--turmeric-500);
-  margin-bottom: var(--space-4);
-}
-
 .title {
   font-size: var(--text-3xl);
   font-weight: 500;
   color: var(--paper-50);
   max-width: 14ch;
-}
-.title em {
-  font-style: italic;
-  color: var(--turmeric-500);
 }
 
 .lede {
@@ -82,10 +69,8 @@
 .saidLabel,
 .writtenLabel {
   display: block;
-  font-size: var(--text-xs);
+  font-size: var(--text-sm);
   font-weight: 600;
-  letter-spacing: 0.12em;
-  text-transform: uppercase;
   color: var(--ink-500);
   margin-bottom: var(--space-2);
 }
@@ -141,48 +126,87 @@
 
 .heroStamp {
   position: absolute;
+  z-index: 1;
   right: var(--space-5);
   top: var(--space-4);
 }
 
-/* How it works */
+/* How it works: one quiet strip, not three cards */
 .steps {
+  border-top: 1px solid rgb(239 226 198 / 0.14);
+  padding-top: var(--space-6);
+}
+.stepsTitle {
+  font-size: var(--text-xl);
+  color: var(--paper-50);
+  margin-bottom: var(--space-5);
+}
+.stepRow {
   display: grid;
   grid-template-columns: repeat(3, 1fr);
-  gap: var(--space-5);
+  gap: var(--space-6);
 }
-
 .step {
-  padding: var(--space-6) var(--space-5) var(--space-5);
+  color: var(--table-text);
 }
-
-.stepNum {
-  position: absolute;
-  top: var(--space-4);
-  right: var(--space-5);
-  font-family: var(--font-display);
-  font-style: italic;
-  font-size: 2.6rem;
-  line-height: 1;
-  color: rgb(36 23 14 / 0.12);
-}
-
 .stepIcon {
-  color: var(--kumkum-600);
+  color: var(--turmeric-500);
 }
-
 .stepTitle {
-  margin-top: var(--space-3);
-  font-size: var(--text-xl);
+  margin-top: var(--space-2);
+  font-size: var(--text-lg);
+  color: var(--paper-50);
 }
-
 .stepBody {
   margin-top: var(--space-2);
-  color: var(--ink-700);
-  font-size: var(--text-sm);
+  color: var(--table-text-muted);
+  font-size: var(--text-md);
   line-height: 1.6;
+  max-width: 34ch;
 }
 
+/* Hero: the words are marked as they become lines on the card */
+.hl {
+  color: inherit;
+  background: linear-gradient(transparent 58%, rgb(217 138 28 / 0.45) 58%, rgb(217 138 28 / 0.45) 92%, transparent 92%) no-repeat;
+  background-size: 0% 100%;
+  animation: mark 0.6s var(--ease-ink) forwards;
+}
+@keyframes mark {
+  to {
+    background-size: 100% 100%;
+  }
+}
+.writtenList li {
+  opacity: 0;
+  clip-path: inset(0 100% 0 0);
+  animation: write 0.55s ease-out forwards;
+}
+@keyframes write {
+  to {
+    opacity: 1;
+    clip-path: inset(0 0 0 0);
+  }
+}
+.heroStamp {
+  animation: stamp 0.4s 2.9s cubic-bezier(0.3, 1.6, 0.5, 1) both;
+}
+@keyframes stamp {
+  from {
+    opacity: 0;
+    transform: scale(1.6) rotate(-10deg);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .hl,
+  .writtenList li,
+  .heroStamp {
+    animation: none;
+    opacity: 1;
+    clip-path: none;
+    background-size: 100% 100%;
+  }
+}
 .recent {
   margin-top: var(--space-8);
 }
@@ -208,8 +232,9 @@
     min-height: 340px;
     max-width: 520px;
   }
-  .steps {
+  .stepRow {
     grid-template-columns: 1fr;
+    gap: var(--space-5);
   }
 }
 

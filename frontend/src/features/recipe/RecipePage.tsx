@@ -8,7 +8,7 @@ import { useRecipe } from "../../lib/useRecipe";
 import { FailedView } from "./FailedView";
 import { ReadyView } from "./ReadyView";
 import styles from "./RecipePage.module.css";
-import { StatusView } from "./StatusView";
+import { WritingDesk } from "./WritingDesk";
 
 export function RecipePage() {
   const { id = "" } = useParams();
@@ -17,15 +17,12 @@ export function RecipePage() {
   // Play the "being written" reveal if we watched this recipe being processed or the user just made it.
   const sawProcessing = useRef(Boolean((location.state as { justCreated?: boolean } | null)?.justCreated));
 
-  // For voice recipes we watched being processed, keep the status page up until the words we heard
-  // have finished typing out, then turn the page to the recipe.
+  // Recipes we watched being made stay on the writing desk until it has played out, then turn the page.
   const [released, setReleased] = useState(false);
-  const watchedProcessing = useRef(false);
   const status = state.status === "loaded" ? state.recipe.status : null;
   useEffect(() => {
     if (status && status !== "READY" && status !== "FAILED") {
       sawProcessing.current = true;
-      watchedProcessing.current = true;
     }
   }, [status]);
   // The "just created" flag lives in browser history; consume it so a reload doesn't replay the reveal.
@@ -40,11 +37,10 @@ export function RecipePage() {
     if (lastId.current === id) return; // only when moving to a different recipe
     lastId.current = id;
     setReleased(false);
-    watchedProcessing.current = false;
+    sawProcessing.current = Boolean((location.state as { justCreated?: boolean } | null)?.justCreated);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [id]);
-  const release = useCallback(() => {
-    window.setTimeout(() => setReleased(true), 900);
-  }, []);
+  const release = useCallback(() => setReleased(true), []);
 
   useEffect(() => {
     const title = state.status === "loaded" ? state.recipe.title : null;
@@ -81,29 +77,31 @@ export function RecipePage() {
   }
 
   const recipe = state.recipe;
-  const holding =
-    recipe.status === "READY" && recipe.source !== "text" && watchedProcessing.current && !released && Boolean(recipe.transcript);
-  if (holding) {
-    return (
-      <AnimatePresence mode="wait">
-        <motion.div key="status" exit={{ opacity: 0, y: -12 }}>
-          <StatusView recipe={recipe} onTranscriptDone={release} />
-        </motion.div>
-      </AnimatePresence>
-    );
-  }
+  // A recipe we watched being made stays on the writing desk until its lines have been written out.
+  const holding = recipe.status === "READY" && sawProcessing.current && !released && Boolean(recipe.transcript);
+  const view = holding || (recipe.status !== "READY" && recipe.status !== "FAILED") ? "desk" : recipe.status === "READY" ? "ready" : "failed";
   return (
     <>
       {state.connectionProblem ? (
         <p className={styles.connection} role="status">Connection lost. We'll keep trying…</p>
       ) : null}
-      {recipe.status === "READY" ? (
-        <ReadyView recipe={recipe} onChange={replace} reveal={sawProcessing.current} />
-      ) : recipe.status === "FAILED" ? (
-        <FailedView recipe={recipe} onChange={replace} />
-      ) : (
-        <StatusView recipe={recipe} />
-      )}
+      <AnimatePresence mode="wait" initial={false}>
+        {view === "desk" ? (
+          <WritingDesk key="desk" recipe={recipe} holding={holding} onDone={release} />
+        ) : view === "ready" ? (
+          <motion.div
+            key="ready"
+            initial={{ opacity: 0, y: 28, rotateX: 7 }}
+            animate={{ opacity: 1, y: 0, rotateX: 0 }}
+            transition={{ duration: 0.6, ease: [0.22, 0.8, 0.24, 1] }}
+            style={{ transformPerspective: 1400, transformOrigin: "50% 0%" }}
+          >
+            <ReadyView recipe={recipe} onChange={replace} reveal={sawProcessing.current && !released && !recipe.transcript} />
+          </motion.div>
+        ) : (
+          <FailedView key="failed" recipe={recipe} onChange={replace} />
+        )}
+      </AnimatePresence>
     </>
   );
 }

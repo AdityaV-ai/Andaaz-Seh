@@ -40,6 +40,7 @@ class RecipeRecord(BaseModel):
     expires_at: int | None = Field(description="Epoch seconds; DynamoDB TTL attribute. None = kept (published recipes).")
     audio_key: str | None = None
     audio_content_type: str | None = None
+    spoken_language: str = Field(default="auto", description="Language chosen for the recording (andaaz.languages code) or 'auto'.")
     transcript_key: str | None = None
     transcript: str | None = None
     live_transcript: str | None = Field(default=None, description="Words heard so far, while transcribing (where the transcriber streams).")

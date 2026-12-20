@@ -95,6 +95,7 @@ class TranscriptionResult:
     transcript: str | None = None
     languages: list[str] = field(default_factory=list)
     failure_reason: str | None = None
+    translation: str | None = None  # English translation, for languages the offline reader can't read directly
 
 
 class TranscriptionUnavailable(Exception):
@@ -103,9 +104,11 @@ class TranscriptionUnavailable(Exception):
 
 class Transcriber(Protocol):
     name: str
+    #: App language codes (andaaz.languages) this engine can transcribe; "auto" is always allowed.
+    languages: tuple[str, ...]
 
-    def start(self, recipe_id: str, audio_key: str, content_type: str) -> None:
-        """Start an asynchronous job. Idempotent per recipe_id."""
+    def start(self, recipe_id: str, audio_key: str, content_type: str, language: str = "auto") -> None:
+        """Start an asynchronous job in ``language`` (or auto-detect). Idempotent per recipe_id."""
         ...
 
     def result(self, recipe_id: str) -> TranscriptionResult:

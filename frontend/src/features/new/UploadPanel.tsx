@@ -6,6 +6,7 @@ import { Icon } from "../../components/Icon";
 import { formatBytes, formatDuration } from "../../lib/format";
 import { useLeaveWarning } from "../../lib/useLeaveWarning";
 import styles from "./Panels.module.css";
+import { LanguagePicker, useSpokenLanguage } from "./LanguagePicker";
 import { SubmitProgress } from "./SubmitProgress";
 import { useSubmitRecipe } from "./useSubmitRecipe";
 
@@ -52,6 +53,7 @@ export function UploadPanel({ config }: { config: AppConfig }) {
   const [dragging, setDragging] = useState(false);
   const [consent, setConsent] = useState(false);
   const submit = useSubmitRecipe();
+  const [language, setLanguage] = useSpokenLanguage(config.languages ?? []);
   useLeaveWarning(submit.busy);
 
   async function choose(file: File | undefined) {
@@ -138,6 +140,7 @@ export function UploadPanel({ config }: { config: AppConfig }) {
 
       {picked ? (
         <>
+          <LanguagePicker options={config.languages ?? []} value={language} onChange={setLanguage} disabled={submit.busy} />
           <label className={styles.consent}>
             <input type="checkbox" checked={consent} onChange={(e) => setConsent(e.target.checked)} />
             <span>The person speaking is happy for their recipe to be written down. The recording is deleted a day after it's processed.</span>
@@ -148,7 +151,7 @@ export function UploadPanel({ config }: { config: AppConfig }) {
               iconRight="arrowRight"
               disabled={!consent}
               busy={submit.busy}
-              onClick={() => submit.submitAudio(picked.file, picked.contentType)}
+              onClick={() => submit.submitAudio(picked.file, picked.contentType, language)}
             >
               Write my recipe
             </Button>

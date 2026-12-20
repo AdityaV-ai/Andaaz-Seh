@@ -57,7 +57,7 @@ export function amountFor(ing: Ingredient, confirmation: Confirmation | undefine
 const LANGUAGE_NAMES: Record<string, string> = { "hi-IN": "Hindi", "en-IN": "English", "en-US": "English", "en-GB": "English" };
 
 export function languageList(codes: string[]): string {
-  const base: Record<string, string> = { hi: "Hindi", en: "English", ur: "Urdu", pa: "Punjabi", mr: "Marathi", ta: "Tamil", te: "Telugu", bn: "Bengali", gu: "Gujarati" };
+  const base: Record<string, string> = { hi: "Hindi", en: "English", ur: "Urdu", pa: "Punjabi", mr: "Marathi", ta: "Tamil", te: "Telugu", bn: "Bengali", gu: "Gujarati", kn: "Kannada", ml: "Malayalam", as: "Assamese", ne: "Nepali", or: "Odia" };
   const names = [...new Set(codes.filter(Boolean).map((c) => LANGUAGE_NAMES[c] ?? base[c.split("-")[0] ?? ""] ?? c))];
   return names.join(" · ");
 }

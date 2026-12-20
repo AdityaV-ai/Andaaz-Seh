@@ -8,11 +8,18 @@ from pydantic import BaseModel, ConfigDict, Field
 
 from andaaz.community import can_edit, is_owner
 from andaaz.community_models import Author
+from andaaz.languages import LANGUAGES
 from andaaz.records import ErrorInfo, RecipeRecord, Source, Visibility
 from andaaz.schema import Confirmation, Recipe
 from andaaz.service import Capabilities
 from andaaz.status import Status
 from andaaz.video import VideoInfo
+
+
+class LanguageOption(BaseModel):
+    code: str
+    name: str
+    native: str
 
 
 class ConfigView(BaseModel):
@@ -24,6 +31,7 @@ class ConfigView(BaseModel):
     min_text_chars: int
     max_text_chars: int
     video: bool
+    languages: list[LanguageOption] = Field(description="Languages recordings can be in (besides auto-detect).")
 
     @classmethod
     def of(cls, caps: Capabilities) -> ConfigView:
@@ -31,6 +39,7 @@ class ConfigView(BaseModel):
             voice=caps.voice, extractor=caps.extractor, max_upload_bytes=caps.max_upload_bytes,
             max_audio_seconds=caps.max_audio_seconds, accepted_audio_types=list(caps.accepted_audio_types),
             min_text_chars=caps.min_text_chars, max_text_chars=caps.max_text_chars, video=caps.video,
+            languages=[LanguageOption(code=l.code, name=l.name, native=l.native) for l in LANGUAGES if l.code in caps.languages],
         )
 
 
@@ -39,6 +48,7 @@ class CreateAudioRecipe(BaseModel):
     source: Literal["audio"]
     content_type: str = Field(min_length=3, max_length=100)
     size_bytes: int = Field(gt=0)
+    language: str = Field(default="auto", max_length=10, description="Spoken language code, or 'auto'.")
 
 
 class CreateVideoRecipe(BaseModel):

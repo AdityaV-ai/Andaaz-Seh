@@ -9,6 +9,7 @@ import time
 import urllib.request
 from typing import Any
 
+from andaaz.languages import OFFLINE_READABLE, TRANSLATION_HEADER
 from andaaz.video import (
     MAX_VIDEO_SECONDS,
     VideoContent,
@@ -102,6 +103,19 @@ class YtDlpVideoSource:
                         raise VideoUnavailable(
                             "CAPTIONS_FAILED", "We couldn't read the video's captions just now. Please try again."
                         ) from exc
+        # Captions in a language the offline reader can't read (Tamil, Bengali…): add YouTube's English
+        # auto-translation alongside, never instead.
+        base = (meta.caption_language or "").split("-")[0]
+        if captions and base and base not in OFFLINE_READABLE:
+            auto = info.get("automatic_captions") or {}
+            track = next((t for t in auto.get("en", []) if t.get("ext") == "json3"), None)
+            if track:
+                try:
+                    english = assemble_captions(json.loads(self._fetch(track["url"])).get("events", []))
+                    if english:
+                        captions = f"{captions}\n\n{TRANSLATION_HEADER.replace('Whisper', 'YouTube')}\n{english}"
+                except Exception as exc:
+                    log.warning("caption translation failed", extra={"video_id": video_id, "error": type(exc).__name__})
         return VideoContent(info=meta, captions=captions, recipe_text=recipe_text)
 
 

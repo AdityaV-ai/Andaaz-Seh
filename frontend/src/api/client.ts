@@ -68,10 +68,10 @@ export const api = {
       method: "POST",
       body: JSON.stringify({ source: "text", text, cook_name: cookName || null }),
     }),
-  createAudio: (contentType: string, sizeBytes: number) =>
+  createAudio: (contentType: string, sizeBytes: number, language = "auto") =>
     request<CreatedView>("/api/recipes", {
       method: "POST",
-      body: JSON.stringify({ source: "audio", content_type: contentType, size_bytes: sizeBytes }),
+      body: JSON.stringify({ source: "audio", content_type: contentType, size_bytes: sizeBytes, language }),
     }),
   lookupVideo: (url: string) => request<VideoInfo>("/api/videos/lookup", { method: "POST", body: JSON.stringify({ url }) }),
   createVideo: (url: string) =>

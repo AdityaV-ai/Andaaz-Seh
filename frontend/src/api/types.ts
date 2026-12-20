@@ -120,6 +120,14 @@ export interface AppConfig {
   min_text_chars: number;
   max_text_chars: number;
   video: boolean;
+  /** Languages a recording can be in, besides auto-detect. */
+  languages: LanguageOption[];
+}
+
+export interface LanguageOption {
+  code: string;
+  name: string;
+  native: string;
 }
 
 export interface UpdateRecipe {

@@ -40,9 +40,9 @@
   --focus: #2f6fb3;
 
   /* Type */
-  --font-display: "Fraunces Variable", "Tiro Devanagari Hindi", Georgia, "Times New Roman", serif;
-  --font-hand: "Kalam", "Tiro Devanagari Hindi", "Segoe Print", "Bradley Hand", cursive;
-  --font-ui: "Inter Variable", "Segoe UI", system-ui, -apple-system, sans-serif;
+  --font-display: "Fraunces Variable", "Tiro Devanagari Hindi", "Nirmala UI", "Noto Serif", Georgia, "Times New Roman", serif;
+  --font-hand: "Kalam", "Tiro Devanagari Hindi", "Nirmala UI", "Noto Sans", "Segoe Print", "Bradley Hand", cursive;
+  --font-ui: "Inter Variable", "Segoe UI", "Nirmala UI", "Noto Sans", system-ui, -apple-system, sans-serif;
 
   --text-xs: 0.75rem;
   --text-sm: 0.875rem;

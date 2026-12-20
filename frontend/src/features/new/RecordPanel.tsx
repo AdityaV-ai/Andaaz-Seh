@@ -9,6 +9,7 @@ import { formatBytes, formatDuration } from "../../lib/format";
 import { useLeaveWarning } from "../../lib/useLeaveWarning";
 import { recordingSupported, useRecorder } from "../../lib/useRecorder";
 import styles from "./Panels.module.css";
+import { LanguagePicker, useSpokenLanguage } from "./LanguagePicker";
 import { SubmitProgress } from "./SubmitProgress";
 import { useSubmitRecipe } from "./useSubmitRecipe";
 
@@ -18,6 +19,7 @@ export function RecordPanel({ config }: { config: AppConfig }) {
   const [consent, setConsent] = useState(false);
   const rec = useRecorder(config.max_audio_seconds);
   const submit = useSubmitRecipe();
+  const [language, setLanguage] = useSpokenLanguage(config.languages ?? []);
   const supported = recordingSupported();
   const recording = rec.status === "recording";
   const tooShort = !!rec.recording && rec.recording.seconds < MIN_SECONDS;
@@ -32,6 +34,8 @@ export function RecordPanel({ config }: { config: AppConfig }) {
           Up to {Math.round(config.max_audio_seconds / 60)} minutes.
         </p>
       </div>
+
+      <LanguagePicker options={config.languages ?? []} value={language} onChange={setLanguage} disabled={recording || submit.busy} />
 
       <label className={styles.consent}>
         <input type="checkbox" checked={consent} onChange={(e) => setConsent(e.target.checked)} disabled={recording} />
@@ -102,7 +106,7 @@ export function RecordPanel({ config }: { config: AppConfig }) {
               iconRight="arrowRight"
               busy={submit.busy}
               disabled={tooShort}
-              onClick={() => rec.recording && submit.submitAudio(rec.recording.blob, rec.recording.mimeType)}
+              onClick={() => rec.recording && submit.submitAudio(rec.recording.blob, rec.recording.mimeType, language)}
             >
               Write my recipe
             </Button>
