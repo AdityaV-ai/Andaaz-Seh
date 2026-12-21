@@ -126,6 +126,17 @@ class TestFinalizeHonestyRules:
                      "do chammach tel garam karo", [], "x")
         assert r.ingredients[0].quantity.approx is None and r.ingredients[0].needs_confirmation
 
+    def test_estimated_range_with_assumption_is_kept_and_flagged(self):
+        q = Quantity(
+            text=None,
+            approx=ApproxRange(min=1, max=2, unit="tbsp"),
+            assumption="Estimated for ~4 servings (not stated in the source)",
+        )
+        r = finalize(self._extracted(q, False), "do chammach tel garam karo", [], "x")
+        assert r.ingredients[0].quantity.approx == ApproxRange(min=1, max=2, unit="tbsp")
+        assert r.ingredients[0].quantity.assumption is not None
+        assert r.ingredients[0].needs_confirmation
+
     def test_assumption_forces_confirmation(self):
         q = Quantity(text="do chammach", approx=ApproxRange(min=2, max=2, unit="tbsp"), assumption="spoon = tbsp")
         r = finalize(self._extracted(q, False), "do chammach tel garam karo", [], "x")

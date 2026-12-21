@@ -29,6 +29,7 @@ backend/.data-*/
 *.ogg
 *.flac
 eval/data/
+!samples/vegetable-dum-biryani.mp3
 
 # Editors / OS
 .vscode/

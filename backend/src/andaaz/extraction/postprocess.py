@@ -13,16 +13,29 @@ from andaaz.extraction.vague_quantities import match_vague
 from andaaz.schema import ExtractedRecipe, Ingredient, Quantity, Recipe, Step
 
 
+def _clean_opt(value: str | None) -> str | None:
+    if value is None:
+        return None
+    stripped = value.strip()
+    if not stripped or stripped.lower() in {"null", "none", "n/a"}:
+        return None
+    return stripped
+
+
 def finalize(extracted: ExtractedRecipe, transcript: str, languages: list[str], extractor_name: str) -> Recipe:
     norm = normalize(transcript)
     ambiguities = list(dict.fromkeys(a.strip() for a in extracted.ambiguities if a.strip()))
 
     ingredients: list[Ingredient] = []
     for i, ing in enumerate(extracted.ingredients, start=1):
-        q = ing.quantity
+        q = Quantity(
+            text=_clean_opt(ing.quantity.text),
+            approx=ing.quantity.approx,
+            assumption=_clean_opt(ing.quantity.assumption),
+        )
         needs = ing.needs_confirmation
-        if q.text is None and q.approx is not None:
-            # A range with no spoken amount is a guess. Drop it.
+        if q.text is None and q.approx is not None and not q.assumption:
+            # A range with no spoken amount and no stated assumption is an unexplained guess. Drop it.
             q = Quantity(text=None, approx=None, assumption=None)
         if q.text is None:
             needs = True
@@ -47,7 +60,7 @@ def finalize(extracted: ExtractedRecipe, transcript: str, languages: list[str], 
                 order=n,
                 instruction=st.instruction.strip(),
                 cue=st.cue,
-                duration_hint=st.duration_hint,
+                duration_hint=_clean_opt(st.duration_hint),
                 source_quote=st.source_quote.strip(),
                 quote_verified=quote_in_transcript(st.source_quote, norm),
             )

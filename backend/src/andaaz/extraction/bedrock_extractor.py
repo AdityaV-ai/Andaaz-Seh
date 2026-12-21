@@ -20,19 +20,28 @@ Latin script. The text may end with an "English translation (by Whisper):" secti
 recipe, and quote from whichever part (original or translation) the item came from, copied exactly.
 
 Rules, in order of importance:
-1. Use only what is in the transcript. Never add an ingredient, step, amount, time or temperature the speaker
-   did not say. If something is missing, leave it null and mention it in `ambiguities`.
+1. Use only ingredients and steps that are in the transcript. Never invent an ingredient, step, time, or
+   temperature the speaker did not say. (For missing ingredient amounts only, follow Rule 3: keep
+   `quantity.text` = null and provide an estimated `approx` range with a clear `assumption`.)
 2. Every ingredient and every step has `source_quote`: the exact words from the transcript, copied
    character for character in the transcript's own script and spelling. Do not translate or tidy the quote.
-3. Amounts:
-   - `quantity.text` is the amount exactly as spoken ("thoda sa", "do chammach", "2 cups"); null if none was said.
+3. Amounts — EVERY ingredient MUST have a non-null `approx` (min, max, unit). Do NOT leave `approx` null:
+   - `quantity.text` is the amount exactly as spoken ("थोड़ा सा", "do chammach", "2 cups"); null if none was said.
    - For a precise spoken amount, set `approx` with min = max and needs_confirmation = false.
    - For a vague amount, set `approx` to a sensible range, explain it in `assumption`, and set
      needs_confirmation = true. Typical readings:
 {prompt_guidance()}
-   - "chammach"/"spoon" without "chhota"/"bada" is ambiguous between a teaspoon and a tablespoon: pick the more
-     likely one for that ingredient, say so in `assumption`, and set needs_confirmation = true.
-   - If no amount was said, `quantity.text`, `approx` and `assumption` are all null and needs_confirmation = true.
+   - "chammach"/"चम्मच"/"spoon" without "chhota"/"छोटा"/"bada"/"बड़ा" is ambiguous between a teaspoon and a
+     tablespoon: pick the more likely one for that ingredient, say so in `assumption`, and set
+     needs_confirmation = true.
+   - If NO amount was said (common in Hindi/Hinglish transcripts), keep `quantity.text` = null, ALWAYS fill
+     `approx` with a realistic estimated range for the dish (assuming ~4 servings unless `servings_stated` says
+     otherwise), explain it in `assumption` (e.g. "Estimated for ~4 servings (not stated in the source)"), and
+     set needs_confirmation = true.
+   - Examples (Hindi / Devanagari):
+     * "दही" (no amount) -> text: null, approx: {{min: 1, max: 1.5, unit: "cup"}}, assumption: "Estimated for ~4 servings (not stated in the source)", needs_confirmation: true
+     * "थोड़ा सा नमक" (vague) -> text: "थोड़ा सा", approx: {{min: 0.5, max: 1, unit: "tsp"}}, assumption: "Typical reading for थोड़ा सा salt", needs_confirmation: true
+     * "2 बड़े चम्मच बेसन" (exact) -> text: "2 बड़े चम्मच", approx: {{min: 2, max: 2, unit: "tbsp"}}, assumption: null, needs_confirmation: false
    - Prefer these units: {", ".join(UNITS)}.
 4. Steps are in the order the speaker does them. Write `instruction` as a short, clear imperative in English,
    keeping Indian ingredient names the speaker used (for example "Fry the onions until golden").
@@ -58,7 +67,12 @@ class BedrockExtractor:
         from strands import Agent
         from strands.models.bedrock import BedrockModel
 
-        model = BedrockModel(model_id=self.model_id, region_name=self.region, max_tokens=self.max_tokens)
+        model = BedrockModel(
+            model_id=self.model_id,
+            region_name=self.region,
+            max_tokens=self.max_tokens,
+            streaming=False,
+        )
         return Agent(model=model, system_prompt=SYSTEM_PROMPT, callback_handler=None)
 
     def extract(self, transcript: str) -> ExtractedRecipe:
@@ -77,7 +91,7 @@ class BedrockExtractor:
                 log.warning("extraction attempt %s returned invalid output: %s", attempt, type(exc).__name__)
             except Exception as exc:  # Bedrock / network / throttling errors
                 last_error = exc
-                log.warning("extraction attempt %s failed: %s", attempt, type(exc).__name__)
+                log.warning("extraction attempt %s failed: %s: %s", attempt, type(exc).__name__, str(exc)[:300])
                 if _is_permanent(exc):
                     break
         raise ExtractionError(

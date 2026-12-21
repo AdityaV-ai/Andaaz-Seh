@@ -248,6 +248,9 @@ Resources:
               Resource:
                 - !Sub "arn:${AWS::Partition}:bedrock:${AWS::Region}:${AWS::AccountId}:inference-profile/${BedrockModelId}"
                 - !Sub "arn:${AWS::Partition}:bedrock:*::foundation-model/${BedrockFoundationModelPattern}"
+            - Effect: Allow
+              Action: [aws-marketplace:ViewSubscriptions, aws-marketplace:Subscribe]
+              Resource: "*"
 
   StructureAsyncConfig:
     Type: AWS::Lambda::EventInvokeConfig
